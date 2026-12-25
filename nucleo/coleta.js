@@ -2,6 +2,7 @@
 import { distancia } from './geometria.js';
 import { inimigosEm } from './grade.js';
 import { curar, ferirInimigo } from './dano.js';
+import { efeitoDaMare } from './mares.js';
 import { abrirBau, ganharXp } from './progresso.js';
 
 export function soltar(mundo, tipo, x, z, valor = 0) {
@@ -29,7 +30,7 @@ const EFEITOS = {
 export function passoColeta(mundo, dt) {
   const j = mundo.jogador;
   const { raio, puxao } = mundo.config.coleta;
-  const alcance = raio * j.atributos.coleta + j.raio;
+  const alcance = raio * j.atributos.coleta * efeitoDaMare(mundo, 'alcance') + j.raio;
   const pegos = new Set();
   for (const c of [...mundo.coletaveis]) {
     c.idade += dt;

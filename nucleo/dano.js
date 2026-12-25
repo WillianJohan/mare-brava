@@ -47,7 +47,7 @@ function morrer(mundo, i) {
   if (dados.chefe) {
     mundo.chefesVencidos++;
     mundo.eventos.push({ tipo: 'chefe-morto', inimigo: i.tipo });
-    if (i.tipo === 'leviata') { terminar(mundo, 'vitoria'); return; }
+    if (i.final) { terminar(mundo, 'vitoria'); return; }
   }
   if (dados.xp) soltar(mundo, 'xp', i.x, i.z, dados.xp);
   if (dados.chefe || i.elite) soltar(mundo, 'bau', i.x, i.z);

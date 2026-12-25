@@ -2,12 +2,13 @@
 import { MODULOS, NOME_ENCAIXE, moduloPorId } from './dados/modulos.js';
 import { ESCALA_ESTAGIO, VIDA_ESTAGIO, encaixesAte, navioPorId } from './dados/navios.js';
 import { PASSIVOS, passivoPorId } from './dados/passivos.js';
+import { efeitoDaMare } from './mares.js';
 import { calcularAtributos, descreverNivel } from './numeros.js';
 
 export const xpParaSubir = (config, nivel) => Math.round((config.nivel.base + config.nivel.porNivel * (nivel - 1)) * config.nivel.crescimento ** (nivel - 1));
 
 export function ganharXp(mundo, valor) {
-  mundo.xp += valor * mundo.jogador.atributos.experiencia;
+  mundo.xp += valor * mundo.jogador.atributos.experiencia * efeitoDaMare(mundo, 'xp');
 }
 
 export function abrirBau(mundo) { mundo.bausPendentes++; }

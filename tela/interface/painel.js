@@ -124,7 +124,7 @@ export function criarPainel(acoes) {
 
   function apontar(mundo) {
     const alvos = [];
-    for (const c of mundo.inimigos) if (c.chefe) alvos.push({ p: c, icone: '☠️', tipo: 'chefe' });
+    for (const c of mundo.inimigos) if (c.chefe || c.premio) alvos.push({ p: c, icone: c.chefe ? '☠️' : '🎯', tipo: 'chefe' });
     if (mundo.tesouro?.estado === 'ativa') alvos.push({ p: mundo.tesouro, icone: '💰', tipo: 'tesouro' });
     for (const item of mundo.coletaveis) if (item.tipo === 'bau' && alvos.length < setas.length) alvos.push({ p: item, icone: '🎁', tipo: 'bau' });
     const largura = innerWidth;
@@ -275,8 +275,10 @@ export function criarPainel(acoes) {
       const nome = () => INIMIGOS[e.inimigo]?.nome ?? 'Inimigo';
       if (e.tipo === 'onda') avisar(e.texto);
       else if (e.tipo === 'elite-chegou') avisar('Elite à vista!', nome(), 'perigo', 2);
-      else if (e.tipo === 'chefe-chegou') avisar(`${nome()}!`, 'O chefe chegou', 'perigo', 4);
+      else if (e.tipo === 'chefe-chegou') avisar(`${nome()}!`, e.final ? 'O último chefe! Afunde e vença' : 'O chefe chegou', 'perigo', 4);
       else if (e.tipo === 'chefe-morto') avisar(`${nome()} afundou!`, '', 'ouro', 3);
+      else if (e.tipo === 'mare') avisar(ROTEIRO.mares[e.mare].nome, ROTEIRO.mares[e.mare].texto, e.mare === 'frenesi' ? 'perigo' : 'ouro', 3, 3);
+      else if (e.tipo === 'mare-fugiu') avisar('O marcado fugiu!', '', '', 2);
       else if (e.tipo === 'evolucao') avisar(moduloPorId(e.id).evolucao.nome, 'Arma evoluída!', 'ouro', 3);
       else if (e.tipo === 'tesouro-surgiu') avisar('Ilha do Tesouro à vista!', 'Siga a seta e fique no círculo', 'ouro', 3, 3);
       else if (e.tipo === 'tesouro-conquistado') avisar('Tesouro conquistado!', 'Os cofres estão cheios, capitão', 'ouro', 3);

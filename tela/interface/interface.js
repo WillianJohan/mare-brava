@@ -216,7 +216,7 @@ export function criarInterface(acoes) {
     const j = mundo.jogador;
     const algoz = mundo.algoz;
     const [icone, titulo, texto] = {
-      vitoria: ['👑', 'Rei dos Sete Mares!', 'O Leviatã foi ao fundo. Rum para toda a tripulação!'],
+      vitoria: ['👑', 'Rei dos Sete Mares!', `O ${INIMIGOS[mundo.roteiro.viagem?.chefes.at(-1).tipo]?.nome} foi ao fundo. Rum para toda a tripulação!`],
       minas: ['💥', 'BUM! Minas!', 'Nem pirata teimoso atravessa o anel de minas. Quando a tela avisar, dê meia-volta.'],
       naufragio: [null, 'Naufrágio!', falaDoAlgoz(algoz, INIMIGOS[algoz]?.nome)],
     }[mundo.resultado] ?? [null, 'Fim de jogo', ''];

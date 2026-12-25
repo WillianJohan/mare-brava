@@ -1,12 +1,14 @@
 // Quem nasce (roteiro) e o que vale para todo inimigo: estados, movimento físico, ilhas e contato.
 import { COMPORTAMENTOS, empurrarParaFora } from './comportamentos.js';
 import { INIMIGOS } from './dados/inimigos.js';
-import { ROTEIRO } from './dados/roteiro.js';
+import { ROTEIRO, curva } from './dados/roteiro.js';
 import { aparadoNaProa } from './armas/comum.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
 import { VOLTA, limitar } from './geometria.js';
 import { inimigosEm } from './grade.js';
+import { efeitoDaMare } from './mares.js';
 import { criarZona } from './projetil.js';
+import { sortearViagem } from './viagem.js';
 
 const TIQUE_FOGO = 0.4;
 
@@ -18,22 +20,13 @@ export function criarInimigo(mundo, tipo, x, z, { elite = false, fatorVida = 1, 
     raio: d.raio * (elite ? 1.7 : 1), elite, chefe: !!d.chefe,
     ex: 0, ez: 0, // velocidade do empurrão, que se dissipa
     fogo: 0, danoFogo: 0, gelo: 0, livreDoGelo: 0, estilhaca: 0, lento: 0, fatorLento: 1, resistencia: 1, intangivel: false,
-    piscar: 0, aviso: 0, submerso: 0, acao: '', idade: 0, contatoEm: 0, fora: false,
+    piscar: 0, aviso: 0, submerso: 0, acao: '', idade: 0, contatoEm: 0, fora: false, premio: false, final: false,
     fatorDano, tiqueFogo: 0, espera: mundo.sorte.entre(1, 3), relogio: 0, lado: mundo.sorte.proximo() < 0.5 ? -1 : 1,
     alvo: null, golpe: 0, salto: 0,
   };
   mundo.inimigos.push(i);
   if (d.aoMorrer) (mundo.roteiro.pendentes ??= []).push(i);
   return i;
-}
-
-function curva(pontos, t) {
-  let [t0, v0] = pontos[0];
-  for (const [t1, v1] of pontos) {
-    if (t <= t1) return t1 === t0 ? v1 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
-    [t0, v0] = [t1, v1];
-  }
-  return v0;
 }
 
 // dentro do mapa, longe das minas e fora de ilha
@@ -147,24 +140,27 @@ export function passoRoteiro(mundo, dt) {
   const r = mundo.roteiro;
   const t = mundo.tempo;
   r.onda ??= 0; r.elite ??= 0; r.chefe ??= 0; r.proximo ??= 0.5;
+  const { chefes, elites, ondas } = (r.viagem ??= sortearViagem(mundo.sorte));
   // um chefe por passo; com outro vivo, o próximo espera um pouco
-  const vez = ROTEIRO.chefes[r.chefe];
+  const vez = chefes[r.chefe];
   if (vez && t >= vez.t && (t >= vez.t + ROTEIRO.esperaDoChefe || !mundo.inimigos.some((i) => i.chefe && i.vida > 0))) {
-    const { tipo } = ROTEIRO.chefes[r.chefe++];
+    r.chefe++;
+    const { tipo, final } = vez;
     const p = pontoNoAnel(mundo, mundo.jogador.rumo, 1.6, 30, 34);
-    const i = criarInimigo(mundo, tipo, p.x, p.z);
-    mundo.eventos.push({ tipo: 'chefe-chegou', inimigo: tipo, x: i.x, z: i.z });
+    const i = criarInimigo(mundo, tipo, p.x, p.z, vez);
+    i.final = final;
+    mundo.eventos.push({ tipo: 'chefe-chegou', inimigo: tipo, final, x: i.x, z: i.z });
   }
-  while (r.elite < ROTEIRO.elites.length && t >= ROTEIRO.elites[r.elite].t) {
-    const e = ROTEIRO.elites[r.elite++];
+  while (r.elite < elites.length && t >= elites[r.elite].t) {
+    const e = elites[r.elite++];
     const p = pontoNoAnel(mundo, mundo.jogador.rumo, 1.6);
     nascer(mundo, e.tipo, p, { elite: true, fatorVida: e.vida / (INIMIGOS[e.tipo].vida * 9) });
     mundo.eventos.push({ tipo: 'elite-chegou', inimigo: e.tipo, x: p.x, z: p.z });
   }
   const comChefe = mundo.inimigos.some((i) => i.chefe);
   const respiro = ROTEIRO.respiros.some(([a, b]) => t >= a && t < b);
-  while (r.onda < ROTEIRO.ondas.length && t >= ROTEIRO.ondas[r.onda].t) {
-    const onda = ROTEIRO.ondas[r.onda++];
+  while (r.onda < ondas.length && t >= ondas[r.onda].t) {
+    const onda = ondas[r.onda++];
     if (!respiro) lancarOnda(mundo, comChefe ? comMetade(onda) : onda);
   }
 
@@ -248,6 +244,7 @@ export function passoInimigos(mundo, dt) {
   const { raio: borda } = mundo.config.mapa;
   passoPendencias(mundo);
   const par = (mundo.roteiro.quadro = ((mundo.roteiro.quadro ?? 0) + 1) & 1);
+  const ritmo = efeitoDaMare(mundo, 'ritmo');
   // o comportamento pode criar inimigos: eles só andam no passo seguinte
   const total = mundo.inimigos.length;
   for (let n = 0; n < total; n++) {
@@ -281,7 +278,7 @@ export function passoInimigos(mundo, dt) {
     }
 
     // chefe congelado só fica lento; os outros param
-    if (!gelado || i.chefe) COMPORTAMENTOS[i.tipo](mundo, i, dt, lento * (gelado ? 0.5 : 1));
+    if (!gelado || i.chefe) COMPORTAMENTOS[i.tipo](mundo, i, dt, lento * (gelado ? 0.5 : i.chefe ? 1 : ritmo));
     else i.vel = 0;
     if (i.fora) continue;
 

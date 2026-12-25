@@ -9,6 +9,7 @@ import { VOLTA } from './geometria.js';
 import { montarGrade } from './grade.js';
 import { passoInimigos, passoRoteiro } from './inimigos.js';
 import { passoJogador } from './jogador.js';
+import { passoMares } from './mares.js';
 import { passoTesouro } from './tesouro.js';
 import { instalar, passoProgresso, recalcular } from './progresso.js';
 
@@ -39,7 +40,7 @@ export function criarMundo({ semente = Date.now(), navio = 'andorinha' } = {}) {
       invulneravel: 1, vento: 0, lento: 0, passivos: {}, encaixes: [],
     },
     inimigos: [], projeteis: [], zonas: [], coletaveis: [], ilhas: criarIlhas(sorte, CONFIG.mapa),
-    clima: { tipo: '', forca: 0 }, ondas: [], tesouro: null, // nucleo/clima.js e nucleo/tesouro.js
+    clima: { tipo: '', forca: 0 }, ondas: [], tesouro: null, mare: null, // nucleo/clima.js, tesouro.js e mares.js
     roteiro: {}, // memória do roteiro de ondas
     grade: null, eventos: [],
   };
@@ -66,6 +67,7 @@ export function passo(mundo, entrada, dt) {
   if (mundo.estado !== 'jogando') return;
   passoClima(mundo, dt);
   passoTesouro(mundo, dt);
+  passoMares(mundo, dt);
   if (mundo.estado !== 'jogando') return;
   passoColeta(mundo, dt);
   passoProgresso(mundo);

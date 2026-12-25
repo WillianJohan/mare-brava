@@ -27,29 +27,50 @@ export const ROTEIRO = {
   anel: [38, 48],
   longe: 75,
   // formacao: linha (cardume vindo de um lado) | circulo (cerco) | revoada (cruza o mar) | flotilha (grupo junto)
-  ondas: [
-    { t: 45, formacao: 'linha', tipo: 'piranha', n: 9, texto: 'Cardume de piranhas!' },
-    { t: 95, formacao: 'circulo', tipo: 'caranguejo', n: 14, texto: 'Cerco de caranguejos!' },
-    { t: 150, formacao: 'revoada', tipo: 'gaivota', n: 10, texto: 'Revoada de gaivotas!' },
-    { t: 195, formacao: 'armada', tipo: 'corsario', n: 2, junto: { tipo: 'jangada', n: 4 }, texto: 'Ataque pirata!' },
-    { t: 280, formacao: 'linha', tipo: 'piranha', n: 22, texto: 'Cardume faminto!' },
-    { t: 360, formacao: 'circulo', tipo: 'caranguejo', n: 24, texto: 'Cerco de caranguejos!' },
-    { t: 385, formacao: 'flotilha', tipo: 'brulote', n: 4, texto: 'Navios-bomba!' },
-    { t: 410, formacao: 'armada', tipo: 'corsario', n: 3, junto: { tipo: 'jangada', n: 5 }, texto: 'Ataque pirata!' },
-    { t: 440, formacao: 'revoada', tipo: 'gaivota', n: 20, texto: 'O céu escureceu!' },
-    { t: 530, formacao: 'linha', tipo: 'piranha', n: 30, texto: 'Mar de dentes!' },
-    { t: 555, formacao: 'armada', tipo: 'corsario', n: 4, junto: { tipo: 'jangada', n: 6 }, texto: 'Ataque pirata!' },
-    { t: 590, formacao: 'flotilha', tipo: 'canhoneira', n: 3, texto: 'Canhoneiras à vista!' },
-    { t: 640, formacao: 'circulo', tipo: 'aguaviva', n: 22, texto: 'Anel de águas-vivas!' },
-    { t: 680, formacao: 'revoada', tipo: 'gaivota', n: 26, texto: 'O céu escureceu!' },
+  // `ataques` são sorteados para estes horários (mais ou menos 8 s); os piratas vêm sempre nos deles
+  horarios: [
+    { t: 45 }, { t: 95 }, { t: 150 }, { t: 195, pirata: true }, { t: 280 }, { t: 315 }, { t: 385 }, { t: 410, pirata: true }, { t: 440 },
+    { t: 530 }, { t: 555, pirata: true }, { t: 590 }, { t: 640 }, { t: 680 },
   ],
-  // vida é a total do elite
+  // `de` é o segundo a partir do qual pode vir; `n`, a curva de quantos vêm
+  ataques: [
+    { de: 0, formacao: 'linha', tipo: 'piranha', n: [[45, 9], [280, 22], [530, 30]], texto: 'Cardume de piranhas!' },
+    { de: 80, formacao: 'circulo', tipo: 'caranguejo', n: [[95, 14], [360, 24], [680, 32]], texto: 'Cerco de caranguejos!' },
+    { de: 0, formacao: 'revoada', tipo: 'gaivota', n: [[45, 5], [150, 10], [440, 20], [680, 26]], texto: 'Revoada de gaivotas!' },
+    { de: 270, formacao: 'circulo', tipo: 'aguaviva', n: [[270, 12], [640, 22]], texto: 'Anel de águas-vivas!' },
+    { de: 270, formacao: 'linha', tipo: 'tartaruga', n: [[270, 5], [680, 9]], texto: 'Muralha de cascos!' },
+    { de: 300, formacao: 'flotilha', tipo: 'brulote', n: [[300, 3], [385, 4], [680, 6]], texto: 'Navios-bomba!' },
+    { de: 370, formacao: 'flotilha', tipo: 'sereia', n: [[370, 3], [680, 5]], texto: 'Canto das sereias!' },
+    { de: 520, formacao: 'flotilha', tipo: 'canhoneira', n: [[520, 2], [590, 3], [680, 4]], texto: 'Canhoneiras à vista!' },
+    { de: 0, pirata: true, formacao: 'armada', tipo: 'corsario', n: [[195, 2], [410, 3], [555, 4]], junto: { tipo: 'jangada', mais: 2 }, texto: 'Ataque pirata!' },
+  ],
+  // vida é a total do elite; o tipo sai no sorteio, mais ou menos 12 s em volta da hora
   elites: [
-    { t: 120, tipo: 'caranguejo', vida: 380 },
-    { t: 300, tipo: 'sereia', vida: 1300 },
-    { t: 600, tipo: 'capitao', vida: 4800 },
+    { t: 120, tipos: ['caranguejo', 'jangada', 'tubarao'], vida: 380 },
+    { t: 300, tipos: ['sereia', 'tartaruga', 'corsario', 'bote'], vida: 1300 },
+    { t: 600, tipos: ['capitao', 'capitao', 'canhoneira', 'corsario'], vida: 4800 },
   ],
-  chefes: [{ t: 240, tipo: 'kraken' }, { t: 360, tipo: 'megalodonte' }, { t: 480, tipo: 'holandes' }, { t: 720, tipo: 'leviata' }],
+  // a hora diz a força do chefe; quem vem nela é sorteado, até o último, que encerra a partida
+  chefes: [{ t: 240, vida: 2600, dano: 1 }, { t: 360, vida: 4000, dano: 1.05 }, { t: 480, vida: 5500, dano: 1.1 }, { t: 720, vida: 10000, dano: 1.25, final: true }],
+  tiposDeChefe: ['kraken', 'megalodonte', 'holandes', 'leviata'],
+  danoDeChefe: { kraken: 1, megalodonte: 1.05, holandes: 1.1, leviata: 1.25 }, // o quanto os golpes de cada um já são fortes
   // segundos que um chefe aguarda o anterior afundar
   esperaDoChefe: 45,
+  mares: {
+    frenesi: { dura: 25, ritmo: 1.2, xp: 2, nome: 'Frenesi!', texto: 'Bichos mais rápidos, pérolas em dobro' },
+    fartura: { dura: 25, xp: 1.4, alcance: 3, nome: 'Maré de fartura!', texto: 'As pérolas vêm de longe' },
+    cacada: { dura: 45, nome: 'Cabeça a prêmio!', texto: 'Afunde o marcado antes que ele fuja' },
+    carga: { dura: 20, nome: 'Carga perdida!', texto: 'Tem barril boiando em volta' },
+  },
+  janelasDeMare: [[60, 85], [165, 185], [262, 275], [505, 520], [615, 660]],
+  cacada: { tipos: ['corsario', 'bote', 'tartaruga', 'jangada'], vida: [[60, 260], [180, 650], [300, 1200], [520, 3000], [660, 4500]] },
 };
+
+export function curva(pontos, t) {
+  let [t0, v0] = pontos[0];
+  for (const [t1, v1] of pontos) {
+    if (t <= t1) return t1 === t0 ? v1 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+    [t0, v0] = [t1, v1];
+  }
+  return v0;
+}

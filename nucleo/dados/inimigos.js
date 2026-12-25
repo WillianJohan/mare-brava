@@ -17,5 +17,5 @@ export const INIMIGOS = {
   kraken: { nome: 'Kraken', chefe: true, vida: 2600, velocidade: 3.4, giro: 1.5, raio: 4.6, contato: 22, xp: 40 },
   megalodonte: { nome: 'Megalodonte', chefe: true, vida: 4000, velocidade: 7.2, giro: 1.5, raio: 4.2, contato: 26, xp: 80 },
   holandes: { nome: 'Holandês Voador', chefe: true, vida: 5500, velocidade: 7, giro: 1.1, raio: 3.6, contato: 25, xp: 70 },
-  leviata: { nome: 'Leviatã', chefe: true, vida: 10000, velocidade: 6.5, giro: 1.3, raio: 5, contato: 32, xp: 0 },
+  leviata: { nome: 'Leviatã', chefe: true, vida: 10000, velocidade: 6.5, giro: 1.3, raio: 5, contato: 32, xp: 80 },
 };
