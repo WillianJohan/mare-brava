@@ -356,10 +356,10 @@ function criarMarcasDeNavio(palco) {
   };
   return {
     limpar() { n = b = 0; },
-    marcar(j, t) {
+    marcar(j, t, anel) {
       const y = alturaMar(j.x, j.z, t);
       const r = j.comprimento * 0.68;
-      por(aneis, n++, j.x, y + 0.45, j.z, r, 1, r, 0, cor.set(corDe(j.id)));
+      if (anel) por(aneis, n++, j.x, y + 0.45, j.z, r, 1, r, 0, cor.set(corDe(j.id)));
       if (j.protegido > 0) {
         const s = 1 + Math.sin(t * 5 + j.id) * 0.03;
         por(bolhas, b++, j.x, y + 0.8, j.z, j.comprimento * 0.66 * s, j.comprimento * 0.5 * s, Math.max(j.largura * 1.2, j.comprimento * 0.45) * s, -j.rumo, branco);
@@ -392,7 +392,7 @@ export function criarNavio(palco) {
       for (const j of mundo.jogadores) {
         const d = de(j);
         d.atualizar(mundo, j, dt, t);
-        if (mundo.duelo && d.grupo.visible && j.afundado <= 0) marcas.marcar(j, t);
+        if (d.grupo.visible && j.afundado <= 0) marcas.marcar(j, t, !!mundo.duelo);
       }
       marcas.fechar();
       fumo.animar(dt);

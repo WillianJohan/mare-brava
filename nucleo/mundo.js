@@ -39,7 +39,7 @@ function criarNavio({ id = 1, nome = '', navio, arma }, x = 0, z = 0) {
     invulneravel: 1, vento: 0, lento: 0, passivos: {}, encaixes: [],
     nivel: 1, xp: 0, opcoes: [], origemOpcoes: '', trocas: CONFIG.nivel.trocas, bausPendentes: 0, abates: 0, danoCausado: 0, perigoMinas: 0, algoz: '',
     // só no duelo: segundos até voltar ao mar, de proteção, para escolher a carta e até poder abrir outra; quantos rivais afundou
-    vidas: 1, afundado: 0, protegido: 0, prazo: 0, folga: 0, escudoEm: 0, afundou: 0, quedas: 0, saiu: false, agressor: null, entrada: { x: 0, z: 0 },
+    vidas: 1, afundado: 0, protegido: 0, prazo: 0, folga: 0, afundou: 0, quedas: 0, saiu: false, agressor: null, entrada: { x: 0, z: 0 },
   };
   j.alvo = criarAlvo(j);
   return j;
@@ -92,6 +92,7 @@ export function passo(mundo, entrada, dt) {
 function andar(mundo, dt) {
   mundo.tempo += dt;
   if (mundo.duelo) passoDuelo(mundo, dt);
+  else mundo.jogador.protegido = Math.max(0, mundo.jogador.protegido - dt);
   cadaNavio(mundo, (j) => passoJogador(mundo, lemeDe(j, j.entrada), dt));
   if (mundo.estado !== 'jogando') return;
   passoRoteiro(mundo, dt);

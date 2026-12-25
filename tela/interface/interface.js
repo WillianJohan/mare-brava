@@ -3,6 +3,7 @@ import { TITULO } from '../../nucleo/config.js';
 import { INIMIGOS } from '../../nucleo/dados/inimigos.js';
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { navioPorId } from '../../nucleo/dados/navios.js';
+import { PRAZO } from '../../nucleo/progresso.js';
 import { casco } from './casco.js';
 import { descreverModulo, el, fichas, moduloEvolui, relogio } from './comum.js';
 import { criarPainel } from './painel.js';
@@ -10,7 +11,6 @@ import { criarTelasDeSala } from './sala.js';
 import { caveira, falaDoAlgoz, mapa } from './pirata.js';
 import { arrastarTroca, criarVitrine, vizinho } from './vitrine.js';
 
-const PRAZO = 7; // segundos para a carta no duelo (nucleo/progresso.js)
 const TRAVA = 350; // ms sem aceitar toque depois de abrir: o dedo que pilotava não escolhe carta sem querer
 const MODOS = [['solo', '🧭 Solo', 'Você contra o mar'], ['coop', '🤝 Coop', 'Com amigos, contra o mar'], ['versus', '⚔️ Versus', 'Um contra o outro']];
 

@@ -5,11 +5,12 @@ import { PASSIVOS, passivoPorId } from './dados/passivos.js';
 import { efeitoDaMare } from './mares.js';
 import { calcularAtributos, descreverNivel } from './numeros.js';
 
-// com amigos o mar não para: segundos para escolher (depois vai a primeira carta), até poder abrir outra, de escudo e entre escudos
-const PRAZO = 7;
-const FOLGA = 3;
-const ESCUDO = 3.5;
-const ENTRE_ESCUDOS = 15;
+// com amigos o mar não para: segundos para escolher (depois vai a primeira carta) e até poder abrir outra
+export const PRAZO = 5;
+const FOLGA = { coop: 3, versus: 5.5 }; // no versus sobra tempo para o rival acertar entre duas cartas
+// subir de nível deixa imortal: o tempo todo da escolha, um respiro depois dela e nunca menos que ESCUDO ao todo
+const ESCUDO = 3;
+const RESPIRO = 1.5;
 
 export const xpParaSubir = (config, nivel) => Math.round((config.nivel.base + config.nivel.porNivel * (nivel - 1)) * config.nivel.crescimento ** (nivel - 1));
 
@@ -70,7 +71,7 @@ function oferecer(mundo, origem) {
   if (mundo.duelo) {
     const j = mundo.jogador;
     j.prazo = PRAZO;
-    if (mundo.tempo >= j.escudoEm) { j.protegido = Math.max(j.protegido, ESCUDO); j.escudoEm = mundo.tempo + ENTRE_ESCUDOS; }
+    j.protegido = Math.max(j.protegido, PRAZO + RESPIRO);
   } else mundo.estado = 'escolha';
   mundo.eventos.push({ tipo: origem === 'bau' ? 'bau' : 'cartas' });
 }
@@ -145,7 +146,12 @@ export function escolherOpcao(mundo, indice, encaixeId) {
     recalcular(mundo);
   } else j.vida = Math.min(j.vidaMax, j.vida + j.vidaMax * 0.4);
   mundo.opcoes = [];
-  if (mundo.duelo) j.folga = FOLGA; else mundo.estado = 'jogando';
-  j.invulneravel = Math.max(j.invulneravel, 0.8);
+  if (mundo.duelo) {
+    j.folga = FOLGA[mundo.duelo.modo];
+    j.protegido = Math.max(RESPIRO, ESCUDO - (PRAZO - j.prazo));
+  } else {
+    mundo.estado = 'jogando';
+    j.protegido = ESCUDO; // no solo o mar parou durante a leitura: o escudo conta daqui
+  }
   return true;
 }
