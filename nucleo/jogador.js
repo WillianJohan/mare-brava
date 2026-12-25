@@ -1,0 +1,42 @@
+// Navegação do navio, limite de minas e ilhas.
+import { navioPorId } from './dados/navios.js';
+import { terminar } from './dano.js';
+import { girar, limitar } from './geometria.js';
+
+export function passoJogador(mundo, entrada, dt) {
+  const j = mundo.jogador;
+  const cfg = mundo.config.jogador;
+  const navio = navioPorId(j.navio);
+  j.invulneravel = Math.max(0, j.invulneravel - dt);
+  j.vento = Math.max(0, j.vento - dt);
+  j.lento = Math.max(0, j.lento - dt);
+  if (j.atributos.regeneracao) j.vida = Math.min(j.vidaMax, j.vida + j.atributos.regeneracao * dt);
+
+  const forca = Math.min(1, Math.hypot(entrada.x, entrada.z));
+  const antes = j.rumo;
+  if (forca > 0.08) j.rumo = girar(j.rumo, Math.atan2(entrada.z, entrada.x), navio.giro * j.atributos.giro * dt);
+  j.curva = limitar((j.rumo - antes) / dt / navio.giro, -1, 1); // para o casco inclinar na curva
+  const maxima = navio.velocidade * j.atributos.velocidade * (j.vento > 0 ? 1.45 : 1) * (j.lento > 0 ? 0.7 : 1);
+  const alvo = forca > 0.08 ? maxima * forca : 0;
+  j.vel += (alvo - j.vel) * Math.min(1, (alvo > j.vel ? cfg.aceleracao : cfg.freio) * dt);
+  // a velocidade demora um tico para acompanhar a proa: é o que dá sensação de barco
+  const k = Math.min(1, cfg.deriva * dt);
+  j.vx += (Math.cos(j.rumo) * j.vel - j.vx) * k;
+  j.vz += (Math.sin(j.rumo) * j.vel - j.vz) * k;
+  j.x += j.vx * dt;
+  j.z += j.vz * dt;
+
+  for (const i of mundo.ilhas) {
+    const d = Math.hypot(j.x - i.x, j.z - i.z) || 1;
+    const minimo = i.raio + j.largura * 0.6;
+    if (d < minimo) { j.x = i.x + ((j.x - i.x) / d) * minimo; j.z = i.z + ((j.z - i.z) / d) * minimo; }
+  }
+  const { raio, avisoMinas } = mundo.config.mapa;
+  const longe = Math.hypot(j.x, j.z) + j.largura / 2;
+  mundo.perigoMinas = limitar((longe - (raio - avisoMinas)) / avisoMinas, 0, 1);
+  if (longe >= raio) {
+    mundo.eventos.push({ tipo: 'explosao', x: j.x, z: j.z, raio: 12 });
+    terminar(mundo, 'minas');
+  }
+}
+
