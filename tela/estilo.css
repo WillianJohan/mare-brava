@@ -482,3 +482,12 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
 #furia-dica { position: absolute; z-index: 4; right: calc(var(--safe-r) + 112px); bottom: calc(var(--safe-b) + 40px); max-width: calc(100% - 140px); padding: 8px 14px; font-size: 15px; font-weight: 900; color: var(--tinta); background: var(--papel); border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 0 4px 0 #0006; }
 .linha-furia { font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--madeira); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .linha-furia b { color: var(--tinta); }
+
+/* os dois caminhos de uma arma (campanha): sempre lado a lado, também em pé */
+.cartas.caminhos, .no-mar .cartas.caminhos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.cartas > .carta.caminho { flex-direction: column; justify-content: flex-start; text-align: center; gap: 8px; padding: 30px 8px 10px; }
+.cartas > .carta.caminho .corpo { justify-items: center; font-size: 14px; }
+.cartas > .carta.caminho .corpo b { font-size: 16px; }
+.carta .destino { display: grid; gap: 2px; margin-top: auto; align-self: stretch; padding: 7px 4px; border-radius: 12px; background: #3a221318; }
+.carta .destino small { font-size: 13px; }
+.carta .destino b { font-size: 14px; }

@@ -37,8 +37,8 @@ export function criarFurias(palco) {
       const eu = foco(mundo);
       for (const j of mundo.jogadores) {
         const f = j.furia;
-        if (f.t < 0 || j.afundado > 0 || mundo.estado === 'fim') continue;
-        const dados = furiaDe(j.navio);
+        if (f.t < 0 || !j.furiaDe || j.afundado > 0 || mundo.estado === 'fim') continue;
+        const dados = furiaDe(j.furiaDe);
         if (Math.hypot(j.x - eu.x, j.z - eu.z) > LONGE && Math.hypot(f.x - eu.x, f.z - eu.z) > LONGE) continue;
         if (f.t < PREPARO) preparo(j, f);
         const desde = f.t - PREPARO;

@@ -1,5 +1,6 @@
 // O que formas, projéteis e zonas dividem: limites, busca de alvo, explosão e óleo que pega fogo.
 import { ferirInimigo } from '../dano.js';
+import { dividirTiro } from '../campanha/passivos.js';
 import { moduloPorId } from '../dados/modulos.js';
 import { rivaisEm } from '../duelo.js';
 import { angulo, diferenca } from '../geometria.js';
@@ -12,7 +13,10 @@ const RESERVA_ORBITA = 20; // vagas que tiro comum não ocupa, para âncoras e a
 
 export function disparar(mundo, campos) {
   const limite = campos.orbita ? LIMITE_PROJETEIS : LIMITE_PROJETEIS - RESERVA_ORBITA;
-  return mundo.projeteis.length < limite ? criarProjetil(mundo, campos) : null;
+  if (mundo.projeteis.length >= limite) return null;
+  const p = criarProjetil(mundo, campos);
+  if (mundo.fase) dividirTiro(mundo, p, (outro) => mundo.projeteis.push(outro));
+  return p;
 }
 
 // zona do jogador: com o mar cheio, a mais antiga dele dá lugar
@@ -59,9 +63,10 @@ export function incendiar(mundo, toca) {
   }
 }
 
-// opcoes: elemento, duracao, empurrao, filhos (estilhaços do gelo), poupar (ids já feridos)
+// opcoes: t (tijolos), elemento, duracao, empurrao, filhos (estilhaços do gelo), poupar (ids já feridos)
 export function explodir(mundo, x, z, raio, dano, opcoes = {}) {
-  mundo.eventos.push({ tipo: 'explosao', x, z, raio, elemento: opcoes.elemento });
+  // em fase o estouro das armas é desenhado leve, para o perigo continuar na frente
+  mundo.eventos.push({ tipo: 'explosao', x, z, raio, elemento: opcoes.elemento, ...(mundo.fase && { leve: true }) });
   const de = { x, z };
   for (const i of alvos(mundo, x, z, raio)) {
     if (!opcoes.poupar?.includes(i.id)) ferirInimigo(mundo, i, dano, { ...opcoes, de });

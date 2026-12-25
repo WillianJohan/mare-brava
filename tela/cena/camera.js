@@ -259,15 +259,20 @@ export function criarCamera({ calmo = () => false } = {}) {
   function noPorto(j, dt) {
     estado.giro += dt * 0.25;
     const retrato = pose.aspecto < 1;
-    const d = retrato ? 17 : 13;
+    // barco grande da campanha pede a câmera mais longe para caber
+    const d = (retrato ? 17 : 13) * (j.navio?.startsWith('barco') ? Math.max(1, j.comprimento / 4.4) : 1);
     pose.x = j.x + Math.cos(estado.giro) * d;
-    pose.y = 6.5;
+    pose.y = 6.5 * Math.max(1, d / (retrato ? 17 : 13));
     pose.z = j.z + Math.sin(estado.giro) * d;
     // no celular o painel ocupa a parte de baixo: olhar mais baixo joga o navio para cima na tela
     pose.tx = j.x; pose.ty = retrato ? -2.6 : 1.4; pose.tz = j.z;
     pose.abertura = ABERTURA;
     return pose;
   }
+
+  // no tabuleiro da campanha: mais alto e olhando adiante, para caber a casa seguinte
+  const noTabuleiro = (mundo) => mundo.fase?.id === 'mapa';
+  const repouso = (mundo, j, aspecto) => distanciaDaCamera(j.escala, aspecto) * (noTabuleiro(mundo) ? (aspecto < 1 ? 1.42 : 1.12) : 1);
 
   function atualizar(mundo, dt, aspecto) {
     const j = foco(mundo);
@@ -282,7 +287,7 @@ export function criarCamera({ calmo = () => false } = {}) {
     if (estado.mundo !== mundo || estado.olho !== j.id || longe) {
       // os eventos deste mesmo quadro já podem ter pedido reação: só o salto apaga
       if (estado.olho !== j.id || longe) zerar();
-      molas.base.x = distanciaDaCamera(j.escala, aspecto);
+      molas.base.x = repouso(mundo, j, aspecto);
       molas.base.v = 0;
       estado.mundo = mundo;
       estado.olho = j.id;
@@ -298,7 +303,7 @@ export function criarCamera({ calmo = () => false } = {}) {
 
     const fraco = vigiar(mundo, j);
     const parte = calmo() ? CALMO : 1;
-    const base = mola(molas.base, distanciaDaCamera(j.escala, aspecto), 2.4, dt);
+    const base = mola(molas.base, repouso(mundo, j, aspecto), 2.4, dt);
     mola(molas.zoom, desejo.zoom, 1.7, vivo);
     mola(molas.inclina, desejo.inclina, 2, vivo);
     mola(molas.abre, desejo.abre, 2, vivo);
@@ -331,7 +336,7 @@ export function criarCamera({ calmo = () => false } = {}) {
 
     const braco = pose.distancia * Math.hypot(ALTURA, RECUO);
     const angulo = Math.atan2(ALTURA, RECUO) - inclina;
-    pose.tx = j.x + ox + sx;
+    pose.tx = j.x + ox + sx + (noTabuleiro(mundo) ? (aspecto < 1 ? 9.5 : 11) : 0);
     pose.ty = 0;
     pose.tz = j.z + oz + sz;
     pose.x = pose.tx;

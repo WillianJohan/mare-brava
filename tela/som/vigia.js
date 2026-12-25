@@ -3,6 +3,11 @@ import { familia } from './efeitos/familias.js';
 
 // [tipo][ação] -> som que toca quando a ação começa
 const ACOES = {
+  jacare: { mirando: 'inflar', bote: 'mordida', boiando: 'mergulho' },
+  sapo: { salto: 'coaxo', lingua: 'cuspe' },
+  dragonete: { cuspindo: 'cuspe', rasante: 'estocada' },
+  pinguim: { deslizando: 'jato', tonto: 'zonzo' },
+  dragao: { mirando: 'rugido', rasante: 'bafo', pousando: 'erguer', batendo: 'ventania', rugindo: 'rugido', furia: 'rugido', cansado: 'mergulho', decolando: 'salto' },
   tubarao: { bote: 'mordida' },
   megalodonte: { bote: 'mordida', mordida: 'mordida', salto: 'salto', mergulhando: 'mergulho', emergindo: 'emerge' },
   espada: { estocada: 'estocada', tonto: 'zonzo' },

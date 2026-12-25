@@ -6,11 +6,12 @@ import { navioDe } from '../../../nucleo/frota.js';
 
 export const NAVIOS = new Set(['bote', 'brulote', 'canhoneira', 'holandes', 'jangada', 'corsario', 'capitao', 'fantasma']);
 const CARNE = { piranha: C.cinzaBicho, caranguejo: C.laranjaBicho, gaivota: C.fumacaClara, aguaviva: C.roxo, tartaruga: C.verdeBicho, sereia: C.verdeBicho, tentaculo: C.violeta, kraken: C.violeta, leviata: C.verdeBicho, tubarao: C.azulTubarao, megalodonte: C.ardosia, reicaranguejo: C.laranjaBicho,
+  jacare: C.verdeBicho, sapo: C.sapo, dragonete: C.dragonete, pinguim: C.fumacaClara, dragao: C.dragao,
   espada: C.espada, baiacu: C.baiacu, enguia: C.enguia, polvinho: C.polvinho, arraia: C.arraia, fantasma: C.fantasma };
 // pelo nome, para bicho novo cair numa família sem precisar de cadastro
 const FAMILIAS = [
-  ['ave', /gaivota|pelicano|albatroz|morcego/],
-  ['gelatina', /agua|polv|lula|kraken|tentaculo|medusa|geleia/],
+  ['ave', /pinguim|dragonete|gaivota|pelicano|albatroz|morcego/],
+  ['gelatina', /sapo|agua|polv|lula|kraken|tentaculo|medusa|geleia/],
   ['casca', /carangu|tartaruga|lagost|ostra|concha|siri|caracol/],
   ['peixe', /piranha|tubar|peixe|baiacu|enguia|arraia|raia|megalodonte|espada|moreia/],
 ];

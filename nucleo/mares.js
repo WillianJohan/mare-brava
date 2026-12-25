@@ -1,6 +1,6 @@
 // Marés: por alguns segundos o mar muda de regra. `mundo.mare` é null ou { tipo, resta }.
 import { INIMIGOS } from './dados/inimigos.js';
-import { ROTEIRO, curva } from './dados/roteiro.js';
+import { curva } from './dados/roteiro.js';
 import { soltar } from './coleta.js';
 import { cadaNavio, revezar } from './frota.js';
 import { VOLTA } from './geometria.js';
@@ -13,7 +13,7 @@ const COMECAR = {
   fartura() {},
   // um elite marcado: afundou a tempo, deixa baú; senão, foge
   cacada(mundo) {
-    const { tipos, vida } = ROTEIRO.cacada;
+    const { tipos, vida } = mundo.mar.cacada;
     const tipo = tipos[mundo.sorte.inteiro(tipos.length)];
     const p = pontoNoAnel(mundo, mundo.jogador.rumo, 1.6);
     const alvo = nascer(mundo, tipo, p, { elite: true, fatorVida: curva(vida, mundo.tempo) / (INIMIGOS[tipo].vida * 9) });
@@ -41,7 +41,7 @@ export function passoMares(mundo, dt) {
   // com chefe em campo a maré espera
   if (mundo.mare || !mares.length || mundo.tempo < mares[0].t || mundo.inimigos.some((i) => i.chefe && i.vida > 0)) return;
   const { tipo } = mares.shift();
-  mundo.mare = { tipo, resta: ROTEIRO.mares[tipo].dura };
+  mundo.mare = { tipo, resta: mundo.mar.mares[tipo].dura };
   mundo.eventos.push({ tipo: 'mare', mare: tipo });
   if (tipo === 'carga') cadaNavio(mundo, () => COMECAR.carga(mundo));
   else { revezar(mundo); COMECAR[tipo](mundo); }
@@ -50,4 +50,4 @@ export function passoMares(mundo, dt) {
 }
 
 // quanto a maré de agora multiplica: 'ritmo' dos bichos, 'xp' ganho, 'alcance' da coleta
-export const efeitoDaMare = (mundo, qual) => (mundo.mare && ROTEIRO.mares[mundo.mare.tipo][qual]) || 1;
+export const efeitoDaMare = (mundo, qual) => (mundo.mare && mundo.mar.mares[mundo.mare.tipo][qual]) || 1;

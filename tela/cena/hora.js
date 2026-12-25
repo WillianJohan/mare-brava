@@ -1,6 +1,7 @@
 // A hora do dia pelo relógio da partida (todos veem igual): manhã, tarde dourada, pôr do sol e noite de lua.
 // Nada fica escuro de verdade: os bichos têm de continuar nítidos.
 import { THREE } from './base.js';
+import { PESOS, marcarTema } from './campanha/temas.js';
 
 // fundo/ceu/chao/luz = céu e lâmpadas; agua* = o mar do fundo ao raso; brilho = lantejoulas do sol ou da lua
 const CORES = ['fundo', 'ceu', 'chao', 'luz', 'abismo', 'agua', 'meio', 'claro', 'raso', 'espuma', 'sombra', 'brilho'];
@@ -23,7 +24,15 @@ const ROTEIRO = [[0, MANHA], [150, DIA], [260, DIA], [370, DOURADA], [450, DOURA
 
 export const hora = { ...Object.fromEntries(CORES.map((k) => [k, new THREE.Color()])), ...Object.fromEntries(NUMEROS.map((k) => [k, 0])) };
 
-export function marcarHora(tempo) {
+// só a campanha mexe nestes (cena/campanha/temas.js)
+const AREIA = new THREE.Color('#e9d58e');
+hora.areia = AREIA.clone();
+
+export function marcarHora(tempo, mundo) {
+  if (mundo?.fase) return marcarTema(hora, mundo);
+  hora.areia.copy(AREIA);
+  hora.tema = '';
+  for (const p of PESOS) hora[p] = 0;
   let i = ROTEIRO.length - 1;
   while (i > 0 && ROTEIRO[i][0] > tempo) i--;
   const [t0, a] = ROTEIRO[i];

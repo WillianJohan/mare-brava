@@ -1,6 +1,7 @@
 // Modelos de navio. Navio novo é um item aqui (e um casco em tela/cena/navio.js, se quiser forma própria).
 // Encaixe: tipo define que módulo cabe; angulo é para onde ele aponta em relação à proa; x/z é a posição no convés
 // em fração do meio-comprimento e da meia-largura. `ambos` atira para o bordo que tiver alvo.
+import { BARCOS } from './barcos.js';
 import { MODULOS, moduloPorId } from './modulos.js';
 
 const PI = Math.PI;
@@ -28,7 +29,8 @@ export const NAVIOS = [
     velocidade: 9.4, giro: 2.2, vida: 160, armadura: 3, comprimento: 5.6, largura: 2.7, cor: '#5d6f86', vela: '#d9e4ee', inicial: ['proa', 'ariete'],
     estagios: [[proa('proa', -0.4), proa('proa2', 0.4), popa()], [ambos()], [mastro()]] },
 ];
-export const navioPorId = (id) => NAVIOS.find((n) => n.id === id);
+// serve para os da sobrevivência e os da campanha
+export const navioPorId = (id) => NAVIOS.find((n) => n.id === id) ?? BARCOS.find((n) => n.id === id);
 // a arma de largada: a do navio (`inicial`) ou outra que caiba num encaixe aberto desde o começo, menos as de `apoio`
 export const armasDe = (navio) => MODULOS.filter((m) => !m.apoio && navio.estagios[0].some((e) => e.tipo === m.encaixe));
 export const armaValida = (navio, arma) => (armasDe(navio).some((m) => m.id === arma) ? arma : navio.inicial[1]);

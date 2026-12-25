@@ -60,7 +60,7 @@ export const ROTEIRO = {
   // a hora diz a força do chefe; quem vem nela é sorteado, até o último, que encerra a partida
   chefes: [{ t: 240, vida: 2600, dano: 1 }, { t: 360, vida: 5500, dano: 1.15 }, { t: 480, vida: 10000, dano: 1.35 }, { t: 720, vida: 26000, dano: 1.7, final: true }],
   tiposDeChefe: ['kraken', 'megalodonte', 'holandes', 'leviata', 'reicaranguejo'],
-  danoDeChefe: { kraken: 1, megalodonte: 1.05, holandes: 1.1, leviata: 1.25, reicaranguejo: 1.35 }, // o quanto os golpes de cada um já são fortes
+  danoDeChefe: { kraken: 1, megalodonte: 1.05, holandes: 1.1, leviata: 1.25, reicaranguejo: 1.35, dragao: 1.25 }, // o quanto os golpes de cada um já são fortes
   // segundos que um chefe aguarda o anterior afundar
   esperaDoChefe: 45,
   mares: {

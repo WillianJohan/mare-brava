@@ -9,16 +9,24 @@ const PULSO_INIMIGO = 0.8;
 const ARMAR = 0.25; // segundos até barril e mina aceitarem toque
 const PUXAO = 18;
 const PULSO_DO_TRIDENTE = 0.5;
+const GRUDE = 1.3;
+// até onde a língua do sapo está esticada (a tela usa a mesma conta)
+export const pontaDaLingua = (z) => z.comprimento * Math.sin(Math.PI * Math.min(1, z.duracao > 0 ? z.idade / z.duracao : 1));
 const LIGACAO = 20; // até onde dois tridentes de Netuno se ligam
 
 // cada zona devolve false quando acaba
 const ZONAS = {
   fogo(mundo, z, dt) {
-    pulsar(mundo, z, dt, (i) => ferirInimigo(mundo, i, z.dano, { elemento: 'fogo', duracao: 1.5 }));
+    pulsar(mundo, z, dt, (i) => ferirInimigo(mundo, i, z.dano, { elemento: 'fogo', duracao: 1.5, eco: z.eco, t: z.t }));
     return z.idade < z.duracao;
   },
   oleo(mundo, z, dt) {
-    pulsar(mundo, z, dt, (i) => ferirInimigo(mundo, i, z.dano, { lentidao: z.lentidao, silencioso: true }));
+    pulsar(mundo, z, dt, (i) => ferirInimigo(mundo, i, z.dano, { lentidao: z.lentidao, silencioso: !z.t, eco: z.eco, t: z.t }));
+    return z.idade < z.duracao;
+  },
+  // poça de gelo dos ramos: segura e congela quem passa
+  geada(mundo, z, dt) {
+    pulsar(mundo, z, dt, (i) => ferirInimigo(mundo, i, z.dano, { elemento: 'gelo', duracao: 0.8, lentidao: z.lentidao, eco: true, silencioso: true }));
     return z.idade < z.duracao;
   },
   tridente(mundo, z, dt) {
@@ -29,7 +37,7 @@ const ZONAS = {
     for (let k = 0; k < (z.saltos ?? 2) && perto.length; k++) {
       const [i] = perto.splice(mundo.sorte.inteiro(perto.length), 1);
       mundo.eventos.push({ tipo: 'raio', pontos: [{ x: z.x, z: z.z }, { x: i.x, z: i.z }], evoluido: z.evoluido });
-      ferirInimigo(mundo, i, z.dano);
+      ferirInimigo(mundo, i, z.dano, { raio: true, t: z.t });
     }
     if (z.evoluido) for (const o of mundo.zonas) if (ligados(z, o)) eletrocutar(mundo, z, o);
     return z.idade < z.duracao;
@@ -53,6 +61,26 @@ const ZONAS = {
   mira(mundo, z) {
     return z.idade < z.duracao;
   },
+  // língua do sapo: estica e recolhe; quem ela pega fica grudado um instante
+  lingua(mundo, z) {
+    const c = Math.cos(z.rumo);
+    const s = Math.sin(z.rumo);
+    const x = z.x - (c * z.comprimento) / 2;
+    const zz = z.z - (s * z.comprimento) / 2;
+    const ate = pontaDaLingua(z);
+    cadaNavio(mundo, (j) => {
+      if (z.pegos.includes(j.id)) return;
+      const ao = Math.max(0, Math.min(ate, (j.x - x) * c + (j.z - zz) * s));
+      if (Math.hypot(j.x - x - c * ao, j.z - zz - s * ao) > j.raio * 0.6 + z.largura / 2) return;
+      z.pegos.push(j.id);
+      j.lento = Math.max(j.lento, GRUDE);
+      ferirJogador(mundo, z.dano, z.fonte);
+    });
+    return z.idade < z.duracao;
+  },
+  // só desenho: a sombra de onde o sapo pousa e a bola de fogo no ar (quem fere é o 'aviso' junto dela)
+  sombra: (mundo, z) => z.idade < z.duracao,
+  bola: (mundo, z) => z.idade < z.duracao,
   // mancha do polvinho: atrasa, não fere; leva 0,7 s para cair
   tinta(mundo, z) {
     if (z.idade >= 0.7) cadaNavio(mundo, (j) => { if (jogadorNoCirculo(mundo, z, z.raio)) j.lento = Math.max(j.lento, 0.5); });
@@ -98,7 +126,7 @@ function eletrocutar(mundo, a, b) {
   const d2 = dx * dx + dz * dz || 1;
   for (const i of alvos(mundo, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.sqrt(d2) / 2)) {
     const t = Math.max(0, Math.min(1, ((i.x - a.x) * dx + (i.z - a.z) * dz) / d2));
-    if (Math.hypot(i.x - a.x - dx * t, i.z - a.z - dz * t) <= i.raio + 1.5) ferirInimigo(mundo, i, a.dano * 0.7);
+    if (Math.hypot(i.x - a.x - dx * t, i.z - a.z - dz * t) <= i.raio + 1.5) ferirInimigo(mundo, i, a.dano * 0.7, { raio: true, t: a.t });
   }
 }
 
@@ -141,13 +169,13 @@ const encostou = (mundo, z) => z.idade >= ARMAR && alvos(mundo, z.x, z.z, z.raio
 
 function estourar(mundo, z) {
   z.acabou = true;
-  explodir(mundo, z.x, z.z, z.area ?? z.raio, z.dano, { empurrao: z.empurrao, elemento: z.elemento });
+  explodir(mundo, z.x, z.z, z.area ?? z.raio, z.dano, { empurrao: z.empurrao, elemento: z.elemento, t: z.t });
   const giro = mundo.sorte.entre(0, VOLTA);
   for (let k = 0; k < (z.filhos ?? 0); k++) {
     const a = giro + (k * VOLTA) / z.filhos;
     semear(mundo, {
       tipo: 'barril', x: z.x + Math.cos(a) * z.area * 0.9, z: z.z + Math.sin(a) * z.area * 0.9, raio: 0.8, area: z.area * 0.6,
-      dano: z.dano * 0.4, duracao: 0.6 + k * 0.2, empurrao: z.empurrao, filhos: 0, evoluido: z.evoluido,
+      dano: z.dano * 0.4, duracao: 0.6 + k * 0.2, empurrao: z.empurrao, filhos: 0, evoluido: z.evoluido, t: z.t,
     });
   }
 }

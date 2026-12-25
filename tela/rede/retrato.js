@@ -1,8 +1,10 @@
 // Empacota o mundo do anfitrião e remonta no convidado. Puro (roda no Node), sem ligação nenhuma.
 // A ligação entrega tudo e em ordem, então o que não muda (tipo, raio, velocidade de um tiro) vai uma vez só.
 import { raioDe } from '../../nucleo/dados/inimigos.js';
+import { anotarConquistas } from '../../nucleo/campanha/cartas.js';
 import { instalar, recalcular } from '../../nucleo/progresso.js';
 import { VOLTA, limitar } from '../../nucleo/geometria.js';
+import { aplicarCampanha, avancarCampanha, empacotarCampanha } from './retrato-campanha.js';
 
 export const ALCANCE = 75; // o que o convidado recebe em volta do navio dele
 const ALCANCE_DO_EVENTO = 90;
@@ -16,7 +18,7 @@ const perto = (j, o, folga = 0) => Math.abs(o.x - j.x) <= ALCANCE + folga && Mat
 // ---------- eventos ----------
 const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu', 'furia-pronta']);
 // só enfeite e barulho no lugar: longe da vista não precisa ir
-const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'bolha-estourou', 'engoliu', 'pancada', 'implosao']);
+const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'tijolo', 'bolha-estourou', 'engoliu', 'pancada', 'implosao']);
 
 // de onde o dono do navio olha: eliminado, ele assiste a quem sobrou
 export const olhos = (mundo, j) => (j.vidas > 0 ? [j] : [j, ...mundo.jogadores.filter((o) => o !== j && o.vidas > 0)]);
@@ -38,14 +40,14 @@ const CAMPOS = {
   acerto: ['x', 'z', 'dano', 'inimigo', 'critico', 'quem', 'alvo'],
   morte: ['x', 'z', 'inimigo', 'raio', 'elite', 'chefe', 'congelado', 'quem'],
   engoliu: ['x', 'z', 'inimigo', 'raio', 'quem'],
-  explosao: ['x', 'z', 'raio', 'elemento', 'quem'],
+  explosao: ['x', 'z', 'raio', 'elemento', 'quem', 'leve'],
   chama: ['x', 'z', 'rumo', 'alcance', 'arco', 'evoluido', 'quem'],
   nova: ['x', 'z', 'raio', 'elemento', 'quem'],
   coleta: ['x', 'z', 'item', 'valor', 'quem'],
   'dano-jogador': ['x', 'z', 'dano', 'fonte', 'quem'],
 };
 const curto = (v) => (typeof v === 'number' ? r2(v) : typeof v === 'boolean' ? +v : Array.isArray(v) ? v.map(curto) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, o]) => [k, curto(o)])) : v);
-const LOGICOS = new Set(['evoluido', 'critico', 'elite', 'chefe', 'congelado']);
+const LOGICOS = new Set(['evoluido', 'critico', 'elite', 'chefe', 'congelado', 'leve']);
 
 function empacotarEvento(e) {
   const campos = CAMPOS[e.tipo];
@@ -82,7 +84,7 @@ function diferencas(conhecidos, lista, assinatura, completo) {
 }
 
 const ficha = (j) => [j.id, j.nome, j.navio, j.estagio, j.nivel, j.vidas, j.poderes,
-  j.encaixes.filter((e) => e.modulo).map((e) => [e.id, e.modulo.id, e.modulo.nivel, +e.modulo.evoluido])];
+  j.encaixes.filter((e) => e.modulo).map((e) => [e.id, e.modulo.id, e.modulo.nivel, +e.modulo.evoluido, ...(e.modulo.ramo ? [e.modulo.ramo] : [])])];
 
 // dos poderes, só o que se vê: segundos até a bolha voltar, escudo, fúria e o ralo
 const noAr = ({ bolha = 0, escudo = 0, furioso = 0, ralo }) => aparar([Math.ceil(bolha), Math.round(escudo), +(furioso > 0), ralo ? [r2(ralo.x), r2(ralo.z), r2(ralo.resta)] : 0]);
@@ -114,7 +116,7 @@ const projetil = (p) => aparar([p.id, p.tipo, +(p.dono === 'inimigo'), p.autor, 
   p.orbita ? [p.orbita.encaixe, p.orbita.modulo, p.orbita.indice, p.orbita.quantidade, r2(p.giro), r2(p.distancia)] : 0]);
 
 const zona = (z) => aparar([z.id, z.tipo, +(z.dono === 'inimigo'), z.autor, r2(z.x), r2(z.z), r2(z.raio), r2(z.duracao), r2(z.idade),
-  +(z.forma === 'faixa'), r2(z.rumo), r2(z.comprimento), r2(z.largura), +!!z.evoluido]);
+  +(z.forma === 'faixa'), r2(z.rumo), r2(z.comprimento), r2(z.largura), +!!z.evoluido, +!!z.poca]);
 
 export function criarEmissor(id) {
   const inimigos = new Map(); // id -> [x, z, rumo] como o convidado os tem
@@ -123,6 +125,7 @@ export function criarEmissor(id) {
   const coisas = new Map();
   const fichas = new Map();
   let lote = -1;
+  const daCampanha = new Map();
 
   return function empacotar(mundo, eventos, loteAtual) {
     const j = mundo.jogadores.find((o) => o.id === id);
@@ -180,6 +183,7 @@ export function criarEmissor(id) {
       andou.push([o.id, x, zz]);
     }
     for (const [chave, valor] of Object.entries({ p, px, z, zx, c, cx, cm: andou })) if (valor.length) r[chave] = valor;
+    if (mundo.fase) empacotarCampanha(daCampanha, mundo, r);
     if (eventos.length) r.e = eventos.map(empacotarEvento);
     return r;
   };
@@ -193,16 +197,19 @@ const SALTO = 15; // mais que isso é sumir e reaparecer, não andar
 function aplicarFicha(mundo, [id, nome, navioId, estagio, nivel, vidas, poderes, modulos]) {
   const j = mundo.jogadores.find((o) => o.id === id);
   if (!j) return;
+  if (navioId !== j.navio) j.encaixes = []; // trocou de barco no tabuleiro
   Object.assign(j, { nome, navio: navioId, estagio, nivel, vidas, poderes: { ...poderes } });
   recalcular(mundo, j);
   for (const e of j.encaixes) {
     const dado = modulos.find((m) => m[0] === e.id);
     if (!dado) { e.modulo = null; continue; }
-    const [, mid, n, evoluido] = dado;
+    const [, mid, n, evoluido, ramo] = dado;
     if (e.modulo?.id !== mid) instalar(e, mid);
     e.modulo.nivel = n;
     e.modulo.evoluido = !!evoluido;
+    e.modulo.ramo = ramo === 'a' || ramo === 'b' ? ramo : null;
   }
+  anotarConquistas(mundo, j);
 }
 
 export const lerNavio = ([id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado, vidas, afundou, saiu, escolhendo, abates, danoCausado, pod, furia]) =>
@@ -261,6 +268,7 @@ export function criarReceptor(mundo, eu) {
     Object.assign(mundo.config.mapa, { raio, avisoMinas });
     Object.assign(mundo.clima, { tipo: clima, forca });
     for (const f of r.f ?? []) aplicarFicha(mundo, f);
+    if (mundo.fase) aplicarCampanha(mundo, r);
 
     for (const j of mundo.jogadores) {
       const d = q.navios.get(j.id);
@@ -305,9 +313,9 @@ export function criarReceptor(mundo, eu) {
     mundo.projeteis = [...tiros.values()];
 
     for (const id of r.zx ?? []) zonas.delete(id);
-    for (const [id, tipo, deInimigo = 0, autor = 0, x = 0, z = 0, raioDela = 0, duracao = 0, idade = 0, faixa = 0, rumo = 0, comprimento = 0, largura = 0, evoluido = 0] of r.z ?? []) {
+    for (const [id, tipo, deInimigo = 0, autor = 0, x = 0, z = 0, raioDela = 0, duracao = 0, idade = 0, faixa = 0, rumo = 0, comprimento = 0, largura = 0, evoluido = 0, poca = 0] of r.z ?? []) {
       const o = zonas.get(id) ?? {};
-      Object.assign(o, { id, tipo, dono: deInimigo ? 'inimigo' : 'jogador', autor, x, z, raio: raioDela, duracao, idade, forma: faixa ? 'faixa' : 'circulo', rumo, comprimento, largura, evoluido: !!evoluido, acabou: false });
+      Object.assign(o, { id, tipo, dono: deInimigo ? 'inimigo' : 'jogador', autor, x, z, raio: raioDela, duracao, idade, forma: faixa ? 'faixa' : 'circulo', rumo, comprimento, largura, evoluido: !!evoluido, poca: !!poca, acabou: false });
       zonas.set(id, o);
     }
     mundo.zonas = [...zonas.values()];
@@ -392,6 +400,7 @@ export function criarReceptor(mundo, eu) {
     },
     // o que anda sozinho entre um retrato e outro
     avancar(dt) {
+      avancarCampanha(mundo, dt);
       for (const i of mundo.inimigos) { i.idade += dt; i.piscar = Math.max(0, i.piscar - dt); }
       for (const j of mundo.jogadores) if (j.furia.t >= 0) j.furia.t += dt;
       for (const c of mundo.coletaveis) c.idade += dt;

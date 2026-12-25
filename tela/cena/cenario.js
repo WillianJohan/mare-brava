@@ -5,6 +5,7 @@ import { hora } from './hora.js';
 import { criarIlha, criarIlhaTesouro, p } from './ilhas.js';
 import { criarTesouro } from './efeitos/tesouro.js';
 import { ehCoop, foco } from './foco.js';
+import { criarCampanha, criarIlhaCampanha, sinalDoProgresso } from './campanha/index.js';
 import { DUELO } from '../../nucleo/duelo.js';
 
 const VOLTA = Math.PI * 2;
@@ -105,6 +106,8 @@ export function criarCenario(palco) {
 
   let ilhas = [];
   let desenhado = null;
+  let sinal = 0;
+  const campanha = criarCampanha(palco);
 
   const tesouro = criarTesouro(palco);
   // a ilha marcada troca de geometria enquanto durar a caçada
@@ -134,15 +137,17 @@ export function criarCenario(palco) {
   function recomecar(mundo) {
     desmarcar();
     tesouro.recomecar();
+    campanha.recomecar();
     for (const i of ilhas) { palco.cena.remove(i.malha); i.malha.geometry.dispose(); }
     ilhas = mundo.ilhas.map((ilha, indice) => {
-      const { geometria, extra } = criarIlha(ilha, indice);
+      const { geometria, extra } = mundo.fase ? criarIlhaCampanha(mundo, ilha, indice) : criarIlha(ilha, indice);
       const malha = new THREE.Mesh(geometria, material);
       malha.position.set(ilha.x, 0, ilha.z);
       palco.cena.add(malha);
       return { ...ilha, ...extra, malha };
     });
     desenhado = mundo;
+    sinal = sinalDoProgresso(mundo);
     fauna.recomecar();
   }
 
@@ -194,7 +199,7 @@ export function criarCenario(palco) {
   }
 
   function atualizar(mundo, dt, t) {
-    if (mundo !== desenhado) recomecar(mundo);
+    if (mundo !== desenhado || sinal !== sinalDoProgresso(mundo)) recomecar(mundo);
     relogio = t;
     vento.value = t;
     const j = foco(mundo);
@@ -242,6 +247,7 @@ export function criarCenario(palco) {
     fechar(fumaca, puffs);
     fauna.atualizar(mundo, ilhas, j, t);
 
+    campanha.atualizar(mundo, t);
     cacada(mundo, dt, t);
   }
 

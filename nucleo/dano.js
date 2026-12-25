@@ -3,18 +3,25 @@ import { INIMIGOS } from './dados/inimigos.js';
 import { soltar } from './coleta.js';
 import { antesDeSofrer, aoAcertar, aoMatar, aoSofrer, danoExtra, vezesDoCritico } from './poderes.js';
 import { carregarPorBicho, carregarPorDano } from './furias.js';
-import { afundar, emCoop, ferirNavio, vencerJuntos } from './duelo.js';
+import { aoFerirComTijolo, aoMatarComTijolo } from './campanha/tijolos.js';
+import { segurarNaVida } from './campanha/passivos.js';
+import { abrirBau } from './progresso.js';
+import { afundar, emCoop, ferirNavio, repartirColheita, vencerJuntos } from './duelo.js';
 
 const PUXAO = 4.2;
 const VIDA_DE_FORTE = 100;
 const FOLGA_DO_GELO = 1.4; // segundos sem congelar de novo
 
-// opcoes: { elemento: 'fogo'|'gelo', duracao, lentidao, empurrao, de: {x,z}, filhos }
+// opcoes: { elemento: 'fogo'|'gelo', raio: bool, duracao, lentidao, empurrao, de: {x,z}, filhos, eco, t: tijolos do ramo }
 export function ferirInimigo(mundo, i, dano, opcoes = {}) {
   if (i.navio) { ferirNavio(mundo, i.navio, dano, opcoes); return; }
   if (i.vida <= 0 || i.intangivel) return;
-  const critico = mundo.sorte.proximo() < mundo.jogador.atributos.critico;
-  const final = Math.max(1, dano * danoExtra(mundo.jogador) * (critico ? vezesDoCritico(mundo.jogador) : 1) * (i.resistencia ?? 1));
+  const { atributos } = mundo.jogador;
+  const cru = dano; // os tijolos põem o elemento deles: recebem o golpe sem o desta arma
+  if (opcoes.elemento === 'fogo') dano *= atributos.fogo;
+  if (opcoes.raio) dano *= atributos.raio;
+  const critico = mundo.sorte.proximo() < atributos.critico;
+  const final = Math.max(1, dano * danoExtra(mundo.jogador) * (critico ? vezesDoCritico(mundo.jogador) : 1) * (i.resistencia ?? 1) * (i.marca > mundo.tempo ? i.marcaFator : 1));
   i.vida -= final;
   i.piscar = 0.12;
   mundo.danoCausado += final;
@@ -30,10 +37,15 @@ export function ferirInimigo(mundo, i, dano, opcoes = {}) {
   }
   if (opcoes.elemento === 'fogo') { i.fogo = Math.max(i.fogo, opcoes.duracao ?? 2.5); i.danoFogo = Math.max(i.danoFogo, dano * 0.6); i.autorFogo = mundo.jogador.id; }
   if (opcoes.elemento === 'gelo') congelar(mundo, i, opcoes);
-  if (opcoes.lentidao) { i.lento = Math.max(i.lento, opcoes.elemento === 'gelo' ? opcoes.duracao ?? 1.5 : 0.3); i.fatorLento = 1 - opcoes.lentidao * (i.chefe ? 0.4 : 1); }
+  if (opcoes.lentidao) { i.lento = Math.max(i.lento, opcoes.elemento === 'gelo' ? (opcoes.duracao ?? 1.5) * atributos.gelo : 0.3); i.fatorLento = 1 - opcoes.lentidao * (i.chefe ? 0.4 : 1); }
   if (!opcoes.silencioso) mundo.eventos.push({ tipo: 'acerto', x: i.x, z: i.z, dano: final, critico, inimigo: i.tipo });
   if (!opcoes.eco && !opcoes.silencioso && i.vida > 0) aoAcertar(mundo, i, final, critico);
-  if (i.vida <= 0 && !i.morto) { i.morto = true; morrer(mundo, i, opcoes.elo); }
+  if (opcoes.t && !opcoes.eco) aoFerirComTijolo(mundo, i, cru, opcoes.t);
+  if (i.vida <= 0 && !i.morto) {
+    i.morto = true;
+    morrer(mundo, i, opcoes.elo);
+    if (opcoes.t && !opcoes.eco) aoMatarComTijolo(mundo, i, cru, opcoes.t);
+  }
 }
 
 // só os fracos viram gelo, e com uma folga depois de derreter; os fortes ficam lentos (pela lentidão do golpe)
@@ -42,8 +54,8 @@ function congelar(mundo, i, { duracao = 1.5, filhos = 0, danoFilhos = 0 }) {
   if (filhos >= i.estilhaca || i.gelo <= 0) Object.assign(i, { estilhaca: filhos, danoLasca: danoFilhos, autorGelo: mundo.jogador.id });
   if (i.chefe) { i.gelo = Math.max(i.gelo, 0.4); return; }
   if (i.elite || INIMIGOS[i.tipo].vida >= VIDA_DE_FORTE || mundo.tempo < i.livreDoGelo) return;
-  i.gelo = duracao;
-  i.livreDoGelo = mundo.tempo + duracao + FOLGA_DO_GELO;
+  i.gelo = duracao * mundo.jogador.atributos.gelo;
+  i.livreDoGelo = mundo.tempo + i.gelo + FOLGA_DO_GELO;
 }
 
 // a proa engoliu: some inteiro, sem gastar o que deixaria ao morrer (choque da água-viva)
@@ -63,12 +75,14 @@ function morrer(mundo, i, elo) {
   if (dados.chefe) {
     mundo.chefesVencidos++;
     mundo.eventos.push({ tipo: 'chefe-morto', inimigo: i.tipo });
-    if (i.final) { terminar(mundo, 'vitoria'); return; }
+    if (i.final && !mundo.fase) { terminar(mundo, 'vitoria'); return; } // na fase quem encerra é o objetivo
   }
   carregarPorBicho(mundo, i);
   aoMatar(mundo, i, elo);
-  if (dados.xp) soltar(mundo, 'xp', i.x, i.z, dados.xp);
-  if (dados.chefe || i.elite) soltar(mundo, 'bau', i.x, i.z);
+  if (dados.xp) soltar(mundo, 'xp', i.x, i.z, dados.xp * (mundo.mar.xp ?? 1));
+  // em fase não há baú: a elite dá uma carta boa na hora, a cada um do time
+  if (mundo.fase && (dados.chefe || i.elite)) repartirColheita(mundo, () => abrirBau(mundo));
+  else if (dados.chefe || i.elite) soltar(mundo, 'bau', i.x, i.z);
   else {
     const s = mundo.sorte.proximo();
     if (s < 0.018) soltar(mundo, 'cura', i.x, i.z);
@@ -88,6 +102,7 @@ export function ferirJogador(mundo, dano, fonte = '') {
   mundo.eventos.push({ tipo: 'dano-jogador', dano: final, x: j.x, z: j.z, fonte, quem: j.id });
   aoSofrer(mundo, final);
   carregarPorDano(mundo, final);
+  segurarNaVida(mundo, j);
   if (j.vida <= 0) { mundo.algoz = fonte; terminar(mundo, 'naufragio'); }
   return true;
 }
@@ -100,7 +115,7 @@ export function curar(mundo, valor) {
 }
 
 export function terminar(mundo, resultado) {
-  if (mundo.estado === 'fim') return;
+  if (mundo.estado === 'fim' || (mundo.vencida && resultado !== 'vitoria')) return;
   if (emCoop(mundo) && resultado === 'vitoria') { vencerJuntos(mundo); return; }
   if (mundo.duelo) { afundar(mundo, resultado === 'minas' ? 'minas' : mundo.algoz); return; }
   mundo.estado = 'fim';

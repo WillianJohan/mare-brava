@@ -45,8 +45,16 @@ export function criarExplosoes(motor) {
     if (!vizinhas) motor.anel(x, z, R * 0.3, R * 1.6, 0.42, gelo ? C.ciano : C.creme, 0.07, 0.55, MARCA.ANEL, atraso + 0.07);
   }
 
+  // estouro das armas numa fase da campanha: anel e um punhado de faíscas, sem bola de fogo tampando o mar
+  function leve(x, z, raio, elemento) {
+    const R = Math.min(7, Math.max(1.4, raio));
+    const tinta = elemento === 'gelo' ? C.ciano : C.laranja;
+    motor.anel(x, z, R * 0.3, R, 0.24, tinta, 0.16, 0.5);
+    if (motor.carga < 250) motor.faiscas(x, 1.2, z, tinta, 4, 6 + R * 2, 0.4);
+  }
+
   return {
-    explosao,
+    explosao, leve,
     passar(dt) { relogio += dt; },
     // sequência de estouros encadeados que termina num grande
     grandeFinal(x, z, raio) {

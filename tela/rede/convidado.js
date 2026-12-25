@@ -1,4 +1,5 @@
 // O mundo de quem entrou na sala: mostra os outros um pouco atrasados (para interpolar) e prevê o próprio navio.
+import { segurarNoTabuleiro } from '../../nucleo/campanha/tabuleiro.js';
 import { escolhendo, lemeDe } from '../../nucleo/duelo.js';
 import { passoJogador } from '../../nucleo/jogador.js';
 import { VOLTA, diferenca } from '../../nucleo/geometria.js';
@@ -22,7 +23,7 @@ export function criarConvidado(mundo, eu) {
   let lote = 0;
 
   // passoJogador sem minas: quem decide dano e naufrágio é o anfitrião
-  const falso = { jogador: j, ilhas: mundo.ilhas, config: { jogador: mundo.config.jogador, mapa: { raio: Infinity, avisoMinas: 1 } }, perigoMinas: 0 };
+  const falso = { jogador: j, ilhas: mundo.ilhas, get perigos() { return mundo.perigos; }, config: { jogador: mundo.config.jogador, mapa: { raio: Infinity, avisoMinas: 1 } }, perigoMinas: 0 };
 
   function cortar(d) {
     for (const c of ['x', 'z', 'rumo', 'vel', 'vx', 'vz', 'curva']) j[c] = d[c];
@@ -97,6 +98,7 @@ export function criarConvidado(mundo, eu) {
       const parado = escolhendo(mundo).length > 0;
       if (j.afundado <= 0 && !j.saiu) {
         if (!parado) passoJogador(falso, lemeDe(j, entrada), dt);
+        if (mundo.fase?.id === 'mapa') segurarNoTabuleiro(j, mundo.fase.limite);
         const f = Math.min(1, dt * 10);
         for (const c in sobra) {
           const parte = sobra[c] * f;

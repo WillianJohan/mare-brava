@@ -4,6 +4,7 @@ import { foco } from './foco.js';
 import { THREE, ONDAS } from './base.js';
 import { ceu } from './clima.js';
 import { hora } from './hora.js';
+import { MAR_DOS_MUNDOS } from './campanha/mar-temas.js';
 
 const PASSO = 1.5;
 const MIOLO = 36; // passos iguais de cada lado; depois a malha abre até a neblina
@@ -125,6 +126,8 @@ const FRAGMENTO = /* glsl */`
   uniform float uRaio, uPerigo, uFaixa;
   uniform float uChuva, uTormenta, uClarao;
   uniform vec3 uAreia;
+  uniform vec4 uTema;     // campanha: mata, brejo, brasa, gelo
+  uniform vec4 uNevoa;    // campanha: cor da neblina e o x onde ela começa a fechar o tabuleiro
   varying vec2 vP;
   varying float vAmp;
   #include <fog_pars_fragment>
@@ -196,6 +199,8 @@ const FRAGMENTO = /* glsl */`
     float cinza = dot(cor, vec3(0.3, 0.55, 0.15));
     cor = mix(cor, mix(cor, vec3(cinza), 0.35) * vec3(0.72, 0.78, 0.9), uChuva);
     cor = mix(cor, mix(cor, vec3(cinza), 0.3) * vec3(0.36, 0.41, 0.66), uTormenta);
+
+    ${MAR_DOS_MUNDOS}
 
     // ilhas: banco de areia turquesa, luz dançando no raso, espuma que encosta na praia e marolas que se desfazem
     float serrilha = (torce.r - 0.5) * 1.8 + (texture2D(uRuido, p / 11.0 + uT * 0.02).g - 0.5) * 1.2;
@@ -289,6 +294,7 @@ const FRAGMENTO = /* glsl */`
     cor = mix(cor, uPerigoCor, linhaMorte * (0.75 + 0.25 * sin(uT * 5.0)));
 
     cor = mix(cor, vec3(0.75, 0.85, 1.0), uClarao * 0.35);
+    cor = mix(cor, uNevoa.rgb, smoothstep(uNevoa.a - 7.0, uNevoa.a + 14.0, p.x + (largo.r - 0.5) * 18.0 + (torce.g - 0.5) * 6.0) * 0.96);
 
     gl_FragColor = vec4(cor, 1.0);
     #include <colorspace_fragment>
@@ -367,6 +373,7 @@ export function criarMar(palco) {
     uCasco: { value: new THREE.Vector4() }, uCascoTam: { value: new THREE.Vector2(5, 2) },
     uRaio: { value: 230 }, uFaixa: { value: 36 }, uPerigo: { value: 0 },
     uChuva: { value: 0 }, uTormenta: { value: 0 }, uClarao: { value: 0 },
+    uTema: { value: new THREE.Vector4() }, uNevoa: { value: new THREE.Vector4(0, 0, 0, 1e6) },
   };
   const mar = new THREE.Mesh(malha(), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTICE, fragmentShader: FRAGMENTO, fog: true }));
   mar.frustumCulled = false;
@@ -467,7 +474,9 @@ export function criarMar(palco) {
       u.uEspuma.value.copy(hora.espuma);
       u.uSombra.value.copy(hora.sombra);
       u.uBrilho.value.copy(hora.brilho);
-      u.uAreia.value.set('#e9d58e').multiplyScalar(1 - 0.4 * hora.noite);
+      u.uAreia.value.copy(hora.areia).multiplyScalar(1 - 0.4 * hora.noite);
+      u.uTema.value.set(hora.mata, hora.brejo, hora.brasa, hora.gelo);
+      u.uNevoa.value.set(hora.fundo.r, hora.fundo.g, hora.fundo.b, mundo.fase?.limite ?? 1e6);
       u.uNoite.value = hora.noite;
       u.uCasco.value.set(j.x, j.z, j.rumo, Math.min(1, Math.hypot(j.vx, j.vz) / 11));
       u.uCascoTam.value.set(j.comprimento, j.largura);

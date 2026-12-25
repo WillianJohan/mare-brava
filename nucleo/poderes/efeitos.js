@@ -33,7 +33,7 @@ export const EFEITOS = {
       if (!chance(mundo, [0.25, 0.5, 1, 1][n - 1])) return;
       i.fogo = Math.max(i.fogo, 2.5);
       i.autorFogo = j.id;
-      i.danoFogo = Math.max(i.danoFogo, dano * 0.35, forca(j) * 0.25);
+      i.danoFogo = Math.max(i.danoFogo, dano * 0.35 * j.atributos.fogo, forca(j) * 0.25 * j.atributos.fogo);
     },
     matar({ mundo, j, n }, i) {
       if (n === 4 && i.fogo > 0 && chance(mundo, 0.3)) semear(mundo, { tipo: 'fogo', x: i.x, z: i.z, raio: 2.2, dano: forca(j) * 0.3, duracao: 2.5 });
@@ -171,7 +171,7 @@ export const EFEITOS = {
         if (!i) break;
         feridos.add(i.id);
         mundo.eventos.push({ tipo: 'relampago', x: i.x, z: i.z, raio: 2.4, manso: true });
-        explodir(mundo, i.x, i.z, 2.4 * j.atributos.area, forca(j) * 2.4, ECO);
+        explodir(mundo, i.x, i.z, 2.4 * j.atributos.area, forca(j) * 2.4, { ...ECO, raio: true });
       }
     },
   },

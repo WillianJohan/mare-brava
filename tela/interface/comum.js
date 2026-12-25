@@ -1,5 +1,5 @@
 // Pedaços que o painel e as telas dividem.
-import { moduloPorId } from '../../nucleo/dados/modulos.js';
+import { formaDe } from '../../nucleo/dados/arvores.js';
 
 // texto entra sempre como nó de texto, nunca como HTML: o nome do jogador passa por aqui
 export function el(nome, atributos = {}, ...filhos) {
@@ -14,8 +14,8 @@ export function el(nome, atributos = {}, ...filhos) {
 
 export const relogio = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// nome e ícone de um módulo instalado, já contando a evolução
-export function descreverModulo({ id, evoluido }) {
-  const m = moduloPorId(id);
-  return { icone: m.icone, nome: evoluido ? m.evolucao.nome : m.nome };
+// nome e ícone de um módulo instalado, já contando o ramo e a evolução
+export function descreverModulo(modulo) {
+  const { icone, nome } = formaDe(modulo);
+  return { icone, nome };
 }

@@ -265,6 +265,8 @@ export function criarBichos(palco) {
       compor(matriz, x, y + m.alto * R + 0.2, z, t * 6, i.raio);
       por(estrelas, matriz, branco);
     }
+    // o "tronco" ainda faz marola: quem olha direito desconfia
+    if (i.acao === 'tronco') { const r = i.raio * (1.9 + ((t * 0.5 + i.id * 0.37) % 1) * 0.9); aura(i.x, i.z, r, r * 0.8, giro, 0.25, 0.68, 0.82); }
     const alto = y + m.alto * R;
     const nobre = i.elite || m.nobre;
     if (nobre) {
@@ -303,6 +305,7 @@ export function criarBichos(palco) {
           if (c) c.desenhar(i, mundo.jogador, t, sombra, aura, rastro, nascer);
         }
       }
+      for (const tipo in chefes) chefes[tipo].depois?.(t, sombra, aura);
       for (const tipo in lotes) {
         const l = lotes[tipo];
         enviar(l);
@@ -316,6 +319,6 @@ export function criarBichos(palco) {
       if (barras.malha.count) { barras.malha.instanceMatrix.needsUpdate = true; barras.vida.needsUpdate = true; }
     },
     reagir() {},
-    recomecar() { zerar(); chefes.leviata.esquecer(); },
+    recomecar() { zerar(); chefes.leviata.esquecer(); chefes.dragao.esquecer(); },
   };
 }

@@ -11,14 +11,14 @@ const TINTA = { cospe: 0.6, raio: 3.2, dura: 4.7, teto: 6 };
 export const ARRAIA = { salto: 1.2, perto: 13, boia: 1.6, dano: 13 };
 export const FANTASMA = { sumido: 1.8, desiste: 1.5, mira: 0.9, volta: 8 };
 
-const zonasDe = (mundo, fonte) => mundo.zonas.reduce((n, z) => n + (z.fonte === fonte ? 1 : 0), 0);
-const adiante = (i, velocidade, dt) => {
+export const zonasDe = (mundo, fonte) => mundo.zonas.reduce((n, z) => n + (z.fonte === fonte ? 1 : 0), 0);
+export const adiante = (i, velocidade, dt) => {
   i.vel = velocidade;
   i.x += Math.cos(i.rumo) * velocidade * dt;
   i.z += Math.sin(i.rumo) * velocidade * dt;
 };
 // mira que o gelo interrompeu recomeça, para o aviso nunca chegar atrasado
-const interrompida = (mundo, i) => {
+export const interrompida = (mundo, i) => {
   const parou = i.aviso > 0 && mundo.tempo - (i.alvo?.visto ?? mundo.tempo) > 0.2;
   if (i.alvo) i.alvo.visto = mundo.tempo;
   return parou;

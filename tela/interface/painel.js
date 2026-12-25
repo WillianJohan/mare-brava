@@ -4,6 +4,7 @@ import { CONFIG } from '../../nucleo/config.js';
 import { ROTEIRO } from '../../nucleo/dados/roteiro.js';
 import { INIMIGOS } from '../../nucleo/dados/inimigos.js';
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
+import { NIVEL_FINAL, formaDe } from '../../nucleo/dados/arvores.js';
 import { xpParaSubir } from '../../nucleo/progresso.js';
 import { LUGAR, cascoDoNavio } from './carga.js';
 import { el, relogio } from './comum.js';
@@ -117,7 +118,7 @@ export function criarPainel(acoes) {
   }
 
   function encaixar(j) {
-    const chave = `${j.navio}${j.encaixes.map((e) => `${e.id}:${e.modulo?.id}:${e.modulo?.nivel}:${e.modulo?.evoluido}`).join()}`;
+    const chave = `${j.navio}${j.encaixes.map((e) => `${e.id}:${e.modulo?.id}:${e.modulo?.nivel}:${e.modulo?.evoluido}:${e.modulo?.ramo}`).join()}`;
     if (mudou('carga', chave)) encaixes.replaceChildren(cascoDoNavio(j, { altura: innerHeight < 500 ? 96 : 112, bolinha: 25 }));
   }
 
@@ -207,7 +208,7 @@ export function criarPainel(acoes) {
     const clima = mundo.clima?.tipo ?? '';
     if (clima !== climaAntes) {
       if (clima === 'tempestade') avisar('Tempestade!', 'Fuja dos círculos: cai raio', 'chuva', 2);
-      else if (clima === 'chuva' && climaAntes !== 'tempestade') avisar('Começou a chover', 'Lá vem água, marujo', 'chuva', 1);
+      else if (clima === 'chuva' && !mundo.fase && climaAntes !== 'tempestade') avisar('Começou a chover', 'Lá vem água, marujo', 'chuva', 1);
       climaAntes = clima;
     }
 
@@ -311,7 +312,8 @@ export function criarPainel(acoes) {
       else if (e.tipo === 'mare') avisar(ROTEIRO.mares[e.mare].nome, ROTEIRO.mares[e.mare].texto, e.mare === 'frenesi' ? 'perigo' : 'ouro', 3, 3);
       else if (e.tipo === 'mare-fugiu') avisar('O marcado fugiu!', '', '', 2);
       else if (e.tipo === 'instalou') { if (e.nova && !alheio(e, mundo)) avisar(`${moduloPorId(e.id).nome} ${LUGAR[moduloPorId(e.id).encaixe]}!`, '', 'ouro', 2, 1.8); }
-      else if (e.tipo === 'evolucao') avisar(moduloPorId(e.id).evolucao.nome, 'Arma evoluída!', 'ouro', 3);
+      else if (e.tipo === 'evolucao') avisar(formaDe({ id: e.id, ramo: e.ramo, evoluido: !e.ramo || e.nivel === NIVEL_FINAL }).nome, e.ramo && e.nivel < NIVEL_FINAL ? 'A arma mudou!' : 'Arma evoluída!', 'ouro', 3);
+      else if (e.tipo === 'coral') avisar('O coral segurou!', '', 'ouro', 2, 1.8);
       else if (e.tipo === 'tesouro-surgiu') avisar('Ilha do Tesouro à vista!', 'Siga a seta e fique no círculo', 'ouro', 3, 3);
       else if (e.tipo === 'tesouro-conquistado') avisar('Tesouro conquistado!', 'Os cofres estão cheios, capitão', 'ouro', 3);
       else if (e.tipo === 'tesouro-perdido') avisar('O tesouro se foi', 'A maré levou o ouro', '', 2);

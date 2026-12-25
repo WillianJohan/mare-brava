@@ -6,7 +6,7 @@ export const C = Object.fromEntries(Object.entries({
   branco: '#ffffff', creme: '#fff3c4', amarelo: '#ffd42a', ouro: '#ffb618', laranja: '#ff8a1c', vermelho: '#ee4520',
   fumaca: '#cfd3e0', fumacaEscura: '#8d8598', fumacaClara: '#f2f6fc', madeira: '#b5702f', madeiraEscura: '#6e3d1c', ferro: '#4d5268',
   agua: '#e9fdff', azul: '#35b6ff', azulEscuro: '#1667d9', ciano: '#8af4ff', gelo: '#c8f4ff', coracao: '#ff3540', verde: '#7dffa8', roxo: '#b98cff', violeta: '#7a54e0', rosa: '#ff9ac0', preto: '#1b1430',
-  laranjaBicho: '#e8642c', verdeBicho: '#4f9a58', cinzaBicho: '#7b8aa0', azulTubarao: '#5f87ad', ardosia: '#3b4a6b', osso: '#fff6e0', espada: '#c9dde8', baiacu: '#eec33a', enguia: '#b6f22e', polvinho: '#ff8766', arraia: '#4b3f8f', fantasma: '#7dffc0', brasa: '#ff5a14',
+  laranjaBicho: '#e8642c', verdeBicho: '#4f9a58', cinzaBicho: '#7b8aa0', azulTubarao: '#5f87ad', ardosia: '#3b4a6b', osso: '#fff6e0', espada: '#c9dde8', baiacu: '#eec33a', enguia: '#b6f22e', polvinho: '#ff8766', arraia: '#4b3f8f', fantasma: '#7dffc0', brasa: '#ff5a14', sapo: '#b4e51f', dragonete: '#12c4b4', dragao: '#8a3aa8',
 }).map(([k, v]) => [k, cor(v)]));
 export const OUROS = ['#ffcf2a', '#ffe566', '#ffab14'].map(cor);
 export const CONFETE = [C.amarelo, C.laranja, C.ciano, C.verde, C.roxo, C.branco];

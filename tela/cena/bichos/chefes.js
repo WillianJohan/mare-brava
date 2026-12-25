@@ -1,6 +1,7 @@
 // Os chefes: cada um com as próprias malhas (instâncias de um, para dividir o material dos bichos).
 import { THREE, alturaMar } from '../base.js';
 import { P, unir, esfera, cupula, bola, caixa, cone, cilindro, olho, casco, triangulos, material, lote, por, enviar, compor, tinta, manchar } from './pecas.js';
+import { criarDragao } from './dragao.js';
 import { afundado, criarEnfeites } from './entrada.js';
 import { criarMegalodonte } from './megalodonte.js';
 import { criarReiCaranguejo } from './reicaranguejo.js';
@@ -362,4 +363,4 @@ export const nascer = (i) => {
   return Math.max(0.001, f * (1 + Math.sin(f * Math.PI) * 0.25));
 };
 
-export const criarChefes = (cena) => ({ kraken: criarKraken(cena), megalodonte: criarMegalodonte(cena), holandes: criarHolandes(cena), leviata: criarLeviata(cena), reicaranguejo: criarReiCaranguejo(cena) });
+export const criarChefes = (cena) => ({ kraken: criarKraken(cena), megalodonte: criarMegalodonte(cena), holandes: criarHolandes(cena), leviata: criarLeviata(cena), reicaranguejo: criarReiCaranguejo(cena), dragao: criarDragao(cena) });

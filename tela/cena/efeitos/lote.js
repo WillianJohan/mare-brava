@@ -128,6 +128,7 @@ export function materialMarcas(tempo, levantar) {
           borda = 1.0 - step(0.55, dentro);
           float cheio = step(0.0, frente);
           a = 0.24 + listra * 0.1 + cheio * 0.48 + pisca_fundo(p, uT);
+          if (tipo == 1 && meio.y > 3.0) a *= 0.5; // faixa larga: enche a tela, não pode tampar o navio
           float risco = cheio * (1.0 - step(0.4, frente));
           a = max(a, risco * 0.95);
           cor = mix(cor, claro, risco);

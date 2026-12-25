@@ -12,17 +12,19 @@ export function embaralhar(sorte, lista) {
 }
 
 // a vaga dá a força; o sorteio, quem vem nela
-export function sortearChefes(sorte, vagas = ROTEIRO.chefes) {
-  const tipos = embaralhar(sorte, ROTEIRO.tiposDeChefe);
+// vaga com `tipo` já diz quem vem (campanha)
+export function sortearChefes(sorte, mar = ROTEIRO, vagas = mar.chefes) {
+  const sorteados = embaralhar(sorte, mar.tiposDeChefe);
+  const tipos = vagas.map((vaga, k) => vaga.tipo ?? sorteados[k]);
   return vagas.map((vaga, k) => ({
     t: vaga.t, tipo: tipos[k], final: !!vaga.final,
-    fatorVida: vaga.vida / INIMIGOS[tipos[k]].vida, fatorDano: vaga.dano / ROTEIRO.danoDeChefe[tipos[k]],
+    fatorVida: vaga.vida / INIMIGOS[tipos[k]].vida, fatorDano: vaga.dano / mar.danoDeChefe[tipos[k]],
   }));
 }
 
-function sortearElites(sorte) {
+function sortearElites(sorte, mar) {
   const usados = new Set();
-  return ROTEIRO.elites.map((e) => {
+  return mar.elites.map((e) => {
     const livres = e.tipos.filter((t) => !usados.has(t));
     const tipo = livres[sorte.inteiro(livres.length)];
     usados.add(tipo);
@@ -30,11 +32,11 @@ function sortearElites(sorte) {
   });
 }
 
-function sortearAtaques(sorte) {
+function sortearAtaques(sorte, mar) {
   let anterior = '';
-  return ROTEIRO.horarios.map(({ t: marcado, pirata }) => {
+  return mar.horarios.map(({ t: marcado, pirata }) => {
     const t = marcado + sorte.entre(-8, 8);
-    const servem = ROTEIRO.ataques.filter((a) => (pirata ? a.pirata : t >= a.de && a.texto !== anterior && !a.pirata));
+    const servem = mar.ataques.filter((a) => (pirata ? a.pirata : t >= a.de && a.texto !== anterior && !a.pirata));
     const a = servem[sorte.inteiro(servem.length)];
     anterior = a.texto;
     const n = Math.round(curva(a.n, t));
@@ -42,10 +44,10 @@ function sortearAtaques(sorte) {
   }).sort((a, b) => a.t - b.t);
 }
 
-function sortearMares(sorte) {
-  const tipos = embaralhar(sorte, Object.keys(ROTEIRO.mares));
-  const janelas = ROTEIRO.janelasDeMare.filter(() => sorte.proximo() < 0.85);
+function sortearMares(sorte, mar) {
+  const tipos = embaralhar(sorte, Object.keys(mar.mares));
+  const janelas = mar.janelasDeMare.filter(() => sorte.proximo() < 0.85);
   return janelas.map(([de, ate], k) => ({ t: sorte.entre(de, ate), tipo: tipos[k % tipos.length] }));
 }
 
-export const sortearViagem = (sorte, vagas) => ({ chefes: sortearChefes(sorte, vagas), elites: sortearElites(sorte), ondas: sortearAtaques(sorte), mares: sortearMares(sorte) });
+export const sortearViagem = (sorte, mar = ROTEIRO, vagas = mar.chefes) => ({ chefes: sortearChefes(sorte, mar, vagas), elites: sortearElites(sorte, mar), ondas: sortearAtaques(sorte, mar), mares: sortearMares(sorte, mar) });

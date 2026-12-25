@@ -1,5 +1,6 @@
 // Níveis, cartas, encaixes e crescimento do navio.
 import { curar } from './dano.js';
+import { anotarConquistas, cartasDaFase, cartasDeRamo } from './campanha/cartas.js';
 import { MODULOS, moduloPorId } from './dados/modulos.js';
 import { ESCALA_ESTAGIO, VIDA_ESTAGIO, encaixesAte, navioPorId } from './dados/navios.js';
 import { AZAR, PESOS, PESOS_BAU, PODERES, SORTE_DO_PAPAGAIO, poderPorId } from './dados/poderes.js';
@@ -25,7 +26,7 @@ export function abrirBau(mundo) { mundo.bausPendentes++; }
 export function recalcular(mundo, j = mundo.jogador) {
   const navio = navioPorId(j.navio);
   const parte = j.vidaMax ? j.vida / j.vidaMax : 1;
-  j.atributos = calcularAtributos(j.poderes);
+  j.atributos = calcularAtributos(j.poderes, j.montagem);
   j.escala = ESCALA_ESTAGIO[j.estagio - 1] * j.atributos.escala;
   j.vidaMax = Math.round(navio.vida * VIDA_ESTAGIO[j.estagio - 1] * j.atributos.vida);
   j.vida = j.vidaMax * parte;
@@ -134,6 +135,7 @@ function vestir(c, sorteada) {
 }
 
 function sortearOpcoes(mundo, origem) {
+  if (mundo.fase) return cartasDaFase(mundo, origem);
   const { jogador: j, config, sorte } = mundo;
   const quantas = config.nivel.opcoes + (j.poderes.papagaio >= 3 ? 1 : 0);
   let resto = candidatas(mundo);
@@ -169,7 +171,7 @@ export const maisRara = (opcoes) => opcoes.reduce((melhor, o, k) => (o.raridade 
 const escolhendo = (mundo) => (mundo.duelo ? mundo.estado !== 'fim' && mundo.opcoes.length > 0 : mundo.estado === 'escolha');
 
 export function trocarOpcoes(mundo) {
-  if (!escolhendo(mundo) || mundo.trocas <= 0) return false;
+  if (!escolhendo(mundo) || mundo.trocas <= 0 || mundo.origemOpcoes === 'ramo') return false;
   mundo.trocas--;
   mundo.opcoes = sortearOpcoes(mundo, mundo.origemOpcoes);
   return true;
@@ -180,15 +182,25 @@ export function escolherOpcao(mundo, indice) {
   const o = escolhendo(mundo) ? mundo.opcoes[indice] : null;
   if (!o) return false;
   const j = mundo.jogador;
+  // chegou ao 5: antes de subir, os dois caminhos
+  if (o.abre) {
+    mundo.origemOpcoes = 'ramo';
+    mundo.opcoes = cartasDeRamo(mundo, o.encaixe);
+    if (mundo.duelo) j.prazo = PRAZO;
+    mundo.eventos.push({ tipo: 'cartas', quem: j.id });
+    return true;
+  }
   if (o.tipo === 'poder') {
     j.poderes[o.id] = o.nivel;
     recalcular(mundo);
   } else {
     const encaixe = j.encaixes.find((e) => e.id === o.encaixe);
     if (o.tipo === 'modulo-novo') instalar(encaixe, o.id);
-    if (o.tipo === 'evolucao') Object.assign(encaixe.modulo, { nivel: mundo.config.nivel.maximoModulo, evoluido: true });
+    if (o.tipo === 'ramo') encaixe.modulo.ramo = o.ramo;
+    if (o.tipo === 'evolucao') Object.assign(encaixe.modulo, { nivel: o.nivel ?? mundo.config.nivel.maximoModulo, evoluido: true });
     else encaixe.modulo.nivel = o.nivel;
-    if (o.tipo === 'evolucao') mundo.eventos.push({ tipo: 'evolucao', id: o.id, x: j.x, z: j.z });
+    if (o.tipo === 'evolucao' || o.tipo === 'ramo') mundo.eventos.push({ tipo: 'evolucao', id: o.id, ramo: o.ramo, nivel: encaixe.modulo.nivel, x: j.x, z: j.z, quem: j.id });
+    anotarConquistas(mundo, j);
     mundo.eventos.push({ tipo: 'instalou', id: o.id, encaixe: o.encaixe, nova: o.tipo === 'modulo-novo', x: j.x, z: j.z, quem: j.id });
   }
   mundo.opcoes = [];

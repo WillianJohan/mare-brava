@@ -40,6 +40,22 @@ export function criarMusica(i, mesa) {
     nota(midi, dur, volume * 0.85, 'sawtooth', sanfona, { ...o, desafina: 9 });
   };
   const arco = (midi, dur, volume) => nota(midi, dur, volume, 'sawtooth', rabeca, { ataque: Math.min(0.09, dur / 3), sustenta: dur * 0.55, vib: hz(midi) * 0.009, ritmo: 5.6 });
+  // quem puxa a melodia nos temas da campanha: cada mundo tem o seu
+  const SOLISTAS = {
+    marimba: (midi, dur) => { nota(midi, Math.min(dur, 0.3), 0.24, 'sine', rabeca, { ataque: 0.002 }); nota(midi + 19, 0.09, 0.05, 'sine', rabeca, { ataque: 0.002 }); nota(midi - 12, Math.min(dur, 0.22), 0.07, 'triangle', sanfona); },
+    flauta: (midi, dur) => { nota(midi + 12, dur, 0.12, 'sine', rabeca, { ataque: Math.min(0.05, dur / 3), sustenta: dur * 0.6, vib: hz(midi) * 0.012, ritmo: 6 }); nota(midi, dur, 0.06, 'triangle', rabeca, { ataque: 0.04, sustenta: dur * 0.5 }); },
+    palheta: (midi, dur) => { nota(midi, dur, 0.12, 'square', sanfona, { ataque: 0.04, sustenta: dur * 0.5, vib: hz(midi) * 0.02, ritmo: 4.2 }); nota(midi - 12, dur, 0.07, 'sawtooth', sanfona, { sustenta: dur * 0.4 }); },
+    corneta: (midi, dur) => { for (const desafina of [-8, 8]) nota(midi, dur, 0.085, 'sawtooth', metal, { desafina, ataque: 0.03, sustenta: dur * 0.6 }); nota(midi + 12, dur, 0.025, 'square', sanfona, { sustenta: dur * 0.4 }); },
+    sininho: (midi, dur) => { i.sino(hz(midi + 12), { razao: 2, indice: 0.7, dur: Math.max(0.35, dur), volume: 0.1, destino: rabeca, musical: true }); nota(midi, dur, 0.07, 'triangle', rabeca, { sustenta: dur * 0.5 }); },
+  };
+  // o tempero de cada mundo, por cima da percussão
+  const TEMPEROS = {
+    concha: (tempo) => { if (tempo === 1 || tempo === 4) chocalho(0.05); },
+    madeira: (tempo) => { if (tempo === 1 || tempo === 4) i.tom(tempo === 1 ? 880 : 660, { dur: 0.05, volume: 0.12, destino: couro, musical: true, ataque: 0.002 }); },
+    coaxo: (tempo, compasso) => { if (compasso % 2 === 1 && (tempo === 4 || tempo === 5)) nota(tempo === 4 ? 43 : 50, 0.09, 0.14, 'square', baixo, { vib: 30, ritmo: 34 }); },
+    guerra: (tempo) => { if (tempo === 0 || tempo === 2 || tempo === 3) tambor(tempo ? 120 : 80, 0.2); },
+    gelo: (tempo, compasso, fundamental) => { if (tempo === 2 || tempo === 5) i.sino(hz(fundamental + (tempo === 2 ? 36 : 43)), { razao: 1.4, indice: 1.2, dur: 0.5, volume: 0.035, destino: couro, musical: true }); },
+  };
 
   function colcheia(m) {
     const c = m.colcheia;
@@ -57,7 +73,8 @@ export function criarMusica(i, mesa) {
       while (m.melodia[n + dura] === -1) dura++;
       const d = c * dura * 0.96;
       // na segunda metade a rabeca toma a frente
-      if (lamento || segunda) { arco(nt, d, 0.19); if (!lamento) nota(nt - 12, d, 0.04, 'square', sanfona); }
+      if (m.solista) SOLISTAS[m.solista](nt, d);
+      else if (lamento || segunda) { arco(nt, d, 0.19); if (!lamento) nota(nt - 12, d, 0.04, 'square', sanfona); }
       else fole(nt, d, 0.13);
       if (batalha) nota(nt - 12, d, 0.075, 'sawtooth', metal, { ataque: 0.03, sustenta: d * 0.5 });
     }
@@ -80,7 +97,14 @@ export function criarMusica(i, mesa) {
       else arco(x, c * 2.8, 0.05);
     }
 
-    if (m.estilo === 'taverna') {
+    TEMPEROS[m.tempero]?.(tempo, compasso, fundamental);
+    if (m.estilo === 'oficina') {
+      // o martelo na bigorna faz a vez da palma
+      if (tempo === 0) bumbo(0.3);
+      else if (tempo === 3) i.sino(1900, { razao: 1.41, indice: 1.4, dur: 0.1, volume: 0.07, destino: couro, musical: true });
+      else if (tempo === 5 && compasso % 2) i.sino(2400, { razao: 1.41, indice: 1.4, dur: 0.07, volume: 0.05, destino: couro, musical: true });
+      else chocalho(0.03);
+    } else if (m.estilo === 'taverna') {
       if (tempo === 0) bumbo(0.3);
       else if (tempo === 3) palma(0.08);
       else if (tempo === 2 || tempo === 5) chocalho(0.04);
@@ -108,7 +132,7 @@ export function criarMusica(i, mesa) {
     }
   }
 
-  const alvo = () => (chefe && PARTIDAS.includes(base) ? chefe : base);
+  const alvo = () => (chefe && (PARTIDAS.includes(base) || base?.startsWith('fase')) ? chefe : base);
 
   return {
     // a tela pede a cena; as partidas saem por sorteio, nunca a mesma duas vezes seguidas

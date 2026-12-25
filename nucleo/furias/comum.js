@@ -1,13 +1,13 @@
 // O que os golpes dividem.
 import { alvos } from '../armas/comum.js';
 import { ferirInimigo } from '../dano.js';
-import { curva, ROTEIRO } from '../dados/roteiro.js';
+import { curva } from '../dados/roteiro.js';
 
 // `parte`: fração do golpe inteiro que este toque vale
 export function golpear(mundo, dados, i, parte, opcoes = {}) {
   const forca = mundo.jogador.atributos.dano;
   const grande = !i.navio && (i.chefe || i.elite);
-  let dano = dados.dano * curva(ROTEIRO.vida, mundo.tempo) * parte * forca;
+  let dano = dados.dano * curva(mundo.mar.vida, mundo.tempo) * parte * forca;
   if (i.navio) dano = dados.rival * parte * forca;
   else if (i.chefe) dano = i.vidaMax * dados.chefe * parte;
   else if (i.elite) dano = Math.max(dano, i.vidaMax * dados.elite * parte);

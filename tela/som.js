@@ -8,6 +8,7 @@ import { bichos } from './som/efeitos/bichos.js';
 import { familia } from './som/efeitos/familias.js';
 import { NAVIO_DA_FURIA, furias } from './som/efeitos/furias.js';
 import { impactos } from './som/efeitos/impactos.js';
+import { UI, interfaceSons } from './som/efeitos/interface.js';
 import { premios } from './som/efeitos/premios.js';
 import { criarInstrumentos, hz } from './som/instrumentos.js';
 import { criarMesa } from './som/mesa.js';
@@ -26,25 +27,27 @@ const EVENTOS = {
   relampago: ['avisos', 3, 0.25], 'onda-gigante': ['avisos', 3, 1.5], 'elite-chegou': ['avisos', 3, 0.5], 'chefe-chegou': ['avisos', 3, 1], 'chefe-morto': ['avisos', 3, 0.5],
   onda: ['avisos', 3, 0.5], mare: ['avisos', 3, 0.5], 'mare-fugiu': ['avisos', 3, 0.2], 'tesouro-surgiu': ['avisos', 3, 0.5], 'tesouro-conquistado': ['avisos', 3, 0.5],
   'tesouro-perdido': ['avisos', 3, 0.5], voltou: ['avisos', 3, 0.3], saiu: ['avisos', 3, 0.3],
+  // campanha
+  moeda: ['impactos', 2, 0.05], missao: ['avisos', 3, 0.2], objetivo: ['avisos', 3, 0.15], 'fase-vencida': ['avisos', 3, 1],
 };
 // quanto a música e a briga se abaixam para o momento aparecer: [música, briga, segundos]
 const ABAIXA = {
-  'chefe-chegou': [0.2, 0.45, 2.4], 'elite-chegou': [0.45, 0.65, 0.9], onda: [0.5, 0.7, 0.6], 'onda-gigante': [0.35, 0.65, 2.6], mare: [0.5, 0.75, 0.8],
+  'chefe-chegou': [0.2, 0.45, 2.4], 'fase-vencida': [0.25, 0.6, 1.8], missao: [0.5, 1, 0.8], 'elite-chegou': [0.45, 0.65, 0.9], onda: [0.5, 0.7, 0.6], 'onda-gigante': [0.35, 0.65, 2.6], mare: [0.5, 0.75, 0.8],
   relampago: [0.55, 0.75, 0.5], nivel: [0.5, 1, 0.8], estagio: [0.3, 0.7, 1.9], evolucao: [0.3, 0.6, 1.7], bau: [0.35, 0.65, 1.5], cartas: [0.55, 1, 0.8],
   afundou: [0.4, 0.7, 1.5], 'dano-jogador': [0.7, 0.85, 0.25], 'tesouro-surgiu': [0.45, 0.8, 1], 'tesouro-conquistado': [0.35, 0.7, 1.2],
 };
 // sons do próprio navio que não vêm de um lugar do mar
-const NA_MAO = new Set(['nivel', 'cartas', 'bau', 'coleta', 'cura', 'estagio', 'evolucao', 'instalou', 'dano-jogador', 'onda-surfada', 'onda-bateu']);
+const NA_MAO = new Set(['nivel', 'cartas', 'bau', 'coleta', 'cura', 'estagio', 'evolucao', 'instalou', 'dano-jogador', 'onda-surfada', 'onda-bateu', 'moeda', 'missao', 'objetivo', 'fase-vencida']);
 const DAS_ARMAS = new Set(['tiro', 'chama', 'raio', 'nova', 'nova-gelo']);
 
 // `contexto` é para o medidor renderizar fora do tempo real (aí quem chama passo() é ele); `semMar` o deixa medir um som só
 export function criarSom({ contexto, semMar = false } = {}) {
   let ligado = ler('som', true) !== false;
   let ctx = null;
-  let mesa, inst, efeitos, ambiente, musica, vigia, bicho, imp, aviso, premio, furiosos;
+  let mesa, inst, efeitos, ambiente, musica, vigia, bicho, imp, aviso, premio, furiosos, ui;
   let visto = null;
   let ventos = []; // golpes da Fúria soando: { saida, quem, parado }
-  let cena = null; // porto | partida | fim
+  let cena = null; // porto | partida | fim | mapa | estaleiro | fase1..5
   let final = false; // o chefe vivo é o último
   let venceu = false;
   const ultimo = new Map();
@@ -64,7 +67,8 @@ export function criarSom({ contexto, semMar = false } = {}) {
     premio = premios(inst);
     aviso = avisos(inst);
     furiosos = furias(inst, { ...imp, trovao: aviso.trovao });
-    efeitos = { ...armas(inst), ...imp, ...premio, ...aviso, engoliu: bicho.engoliu, morte: bicho.morte };
+    ui = interfaceSons(inst, premio);
+    efeitos = { ...armas(inst), ...imp, ...premio, ...aviso, ...ui.eventos, engoliu: bicho.engoliu, morte: bicho.morte };
     ambiente = semMar ? null : criarAmbiente(inst, mesa);
     musica = criarMusica(inst, mesa);
     vigia = criarVigia(tocarDaVigia);
@@ -119,7 +123,7 @@ export function criarSom({ contexto, semMar = false } = {}) {
     const eu = visto ? foco(visto) : null;
     const agora = ctx.currentTime;
     const e = vigia.olhar(eu && visto, eu, agora);
-    e.porto = cena === 'porto';
+    e.porto = cena === 'porto' || cena === 'estaleiro';
     if (e.porto) { e.areia = 0.35; e.andando = false; }
     musica.tensao(e.tensao, e.chefe ? (final ? 'ultimo' : 'chefe') : '');
     ambiente?.atualizar(e, aviso.trovao);
@@ -176,7 +180,19 @@ export function criarSom({ contexto, semMar = false } = {}) {
     else if (fase === 'golpe') mesa.abaixar('musica', 0.5, 0.5);
   }
 
+  // botões, transições e a festa: sempre no meio, sem lugar no mar
+  function tocarUi({ nome, passo }) {
+    const ficha = Object.hasOwn(UI, nome) && UI[nome];
+    if (!ficha || !rodando() || !ligado) return;
+    const [espera, musicaBaixa, por] = ficha;
+    if (!vez(`ui ${nome}`, espera, 3)) return;
+    inst.porta = mesa.lugar('avisos', 0, 0);
+    ui.sons[nome](passo);
+    if (musicaBaixa) mesa.abaixar('musica', musicaBaixa, por);
+  }
+
   function tocar(evento, mundo) {
+    if (evento.tipo === 'ui') return tocarUi(evento);
     if (mundo && mundo !== visto) {
       visto = mundo;
       final = false;
@@ -263,11 +279,13 @@ export function criarSom({ contexto, semMar = false } = {}) {
     tocar,
     // a Fúria de um navio: fase 'inicio' | 'golpe' | 'fim' | 'pronta'
     furia: (navio, fase) => furia(navio, fase),
-    musica(estado) {
+    // 'porto' | 'partida' | 'fim' | 'mapa' | 'estaleiro' | 'fase' (com o mundo, 1..5)
+    musica(estado, { mundo } = {}) {
+      if (estado === 'fase') estado = `fase${Math.max(1, Math.min(5, mundo || 1))}`;
       if (estado === cena && estado !== 'partida') return;
       cena = estado;
       final = false;
-      if (estado === 'porto') visto = null;
+      if (estado === 'porto' || estado === 'estaleiro') visto = null;
       if (ctx) pedirTema(estado);
     },
     passo,

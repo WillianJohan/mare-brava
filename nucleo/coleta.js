@@ -30,6 +30,10 @@ const EFEITOS = {
     for (const i of inimigosEm(mundo, c.x, c.z, 22)) ferirInimigo(mundo, i, 120 + mundo.tempo * 0.4, { empurrao: 10, de: c });
   },
   bau: (mundo) => repartirColheita(mundo, () => abrirBau(mundo)),
+  moeda: (mundo, c) => { // campanha: o total é do time
+    mundo.moedas += c.valor;
+    mundo.eventos.push({ tipo: 'moeda', valor: c.valor, x: c.x, z: c.z });
+  },
 };
 
 export function passoColeta(mundo, dt) {

@@ -1,4 +1,5 @@
 // O que o navio carrega, desenhado sempre do mesmo jeito: o casco com cada arma no lugar dela, e os poderes.
+import { ARVORES, NIVEL_FINAL } from '../../nucleo/dados/arvores.js';
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { encaixesAte, navioPorId } from '../../nucleo/dados/navios.js';
 import { poderPorId } from '../../nucleo/dados/poderes.js';
@@ -23,6 +24,7 @@ export function cascoDoNavio(j, { altura, bolinha, aceso = '', icone = '' }) {
 function situacao(m) {
   const maximo = moduloPorId(m.id).niveis.length + 1;
   if (m.evoluido) return '★ evoluída';
+  if (m.ramo) return `nível ${m.nivel} · vira ${ARVORES[m.id][m.ramo].final.nome} no ${NIVEL_FINAL}`;
   if (m.nivel >= maximo) return 'evolui no próximo baú';
   const faltam = maximo - m.nivel;
   return `nível ${m.nivel} · ${faltam === 1 ? 'falta 1' : `faltam ${faltam}`} para o máximo`;

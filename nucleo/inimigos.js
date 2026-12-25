@@ -1,7 +1,7 @@
 // Quem nasce (roteiro) e o que vale para todo inimigo: estados, movimento físico, ilhas e contato.
 import { COMPORTAMENTOS, empurrarParaFora } from './comportamentos.js';
 import { INIMIGOS } from './dados/inimigos.js';
-import { ROTEIRO, curva } from './dados/roteiro.js';
+import { curva } from './dados/roteiro.js';
 import { aparadoNaProa } from './armas/comum.js';
 import { abocanhar } from './boca.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
@@ -42,7 +42,7 @@ export function livre(mundo, x, z, folga = 1) {
 const longeDosNavios = (mundo, x, z) => !mundo.duelo || vivos(mundo).every((j) => Math.hypot(j.x - x, j.z - z) > Math.min(26, mundo.config.mapa.raio * 0.5));
 
 // ponto no anel em volta do jogador; `rumo` e `abertura` restringem o setor
-export function pontoNoAnel(mundo, rumo = 0, abertura = VOLTA, de = ROTEIRO.anel[0], ate = ROTEIRO.anel[1]) {
+export function pontoNoAnel(mundo, rumo = 0, abertura = VOLTA, de = mundo.mar.anel[0], ate = mundo.mar.anel[1]) {
   const { jogador: j, sorte } = mundo;
   for (let k = 0; k < 24; k++) {
     // se o setor pedido cai todo fora do mapa, abre para qualquer lado
@@ -59,7 +59,7 @@ export function pontoNoAnel(mundo, rumo = 0, abertura = VOLTA, de = ROTEIRO.anel
 export function nascer(mundo, tipo, p, extra = {}) {
   if (mundo.inimigos.length >= mundo.config.inimigos.limite && !extra.elite && !INIMIGOS[tipo].chefe) return null;
   const t = mundo.tempo;
-  return criarInimigo(mundo, tipo, p.x, p.z, { fatorVida: curva(ROTEIRO.vida, t) * engrossar(mundo, 'vidaDoComum'), fatorDano: curva(ROTEIRO.dano, t) * engrossar(mundo, 'danoPorAmigo'), ...extra });
+  return criarInimigo(mundo, tipo, p.x, p.z, { fatorVida: curva(mundo.mar.vida, t) * engrossar(mundo, 'vidaDoComum'), fatorDano: curva(mundo.mar.dano, t) * engrossar(mundo, 'danoPorAmigo'), ...extra });
 }
 
 const FORMACOES = {
@@ -119,17 +119,17 @@ function lancarOnda(mundo, onda) {
 
 const comMetade = (onda) => ({ ...onda, n: Math.ceil(onda.n / 2), junto: onda.junto && { ...onda.junto, n: Math.ceil(onda.junto.n / 2) } });
 
-function horariosDosTubaroes(sorte) {
-  const { de, ate, folga } = ROTEIRO.tubaroes;
+function horariosDosTubaroes({ sorte, mar }) {
+  const { de, ate, folga } = mar.tubaroes;
   const saida = [];
   for (let t = de + sorte.entre(0, 15); t < ate; t += sorte.entre(...folga)) saida.push(t);
   return saida;
 }
 
 function visitaDeTubaroes(mundo) {
-  const [min, max] = ROTEIRO.tubaroes.quantos;
+  const [min, max] = mundo.mar.tubaroes.quantos;
   const vivos = mundo.inimigos.filter((i) => i.tipo === 'tubarao' && i.vida > 0).length;
-  const n = Math.min(min + mundo.sorte.inteiro(max - min + 1), ROTEIRO.teto.tubarao - vivos);
+  const n = Math.min(min + mundo.sorte.inteiro(max - min + 1), mundo.mar.teto.tubarao - vivos);
   if (n <= 0) return;
   const p = pontoNoAnel(mundo, mundo.jogador.rumo, 2.4);
   for (let k = 0; k < n; k++) nascer(mundo, 'tubarao', { x: p.x + mundo.sorte.entre(-5, 5), z: p.z + mundo.sorte.entre(-5, 5) });
@@ -137,7 +137,7 @@ function visitaDeTubaroes(mundo) {
 }
 
 function sortearTipo(mundo, tipos, contagem) {
-  const lista = Object.entries(tipos).filter(([t]) => (contagem[t] ?? 0) < (ROTEIRO.teto[t] ?? Infinity));
+  const lista = Object.entries(tipos).filter(([t]) => (contagem[t] ?? 0) < (mundo.mar.teto[t] ?? Infinity));
   let alvo = mundo.sorte.proximo() * lista.reduce((s, [, p]) => s + p, 0);
   for (const [tipo, peso] of lista) if ((alvo -= peso) <= 0) return tipo;
   return lista[0]?.[0] ?? 'piranha';
@@ -147,10 +147,10 @@ export function passoRoteiro(mundo, dt) {
   const r = mundo.roteiro;
   const t = mundo.tempo;
   r.onda ??= 0; r.elite ??= 0; r.chefe ??= 0; r.proximo ??= 0.5;
-  const { chefes, elites, ondas } = (r.viagem ??= sortearViagem(mundo.sorte, mundo.duelo && !emCoop(mundo) ? DUELO.chefes : ROTEIRO.chefes));
+  const { chefes, elites, ondas } = (r.viagem ??= sortearViagem(mundo.sorte, mundo.mar, mundo.duelo && !emCoop(mundo) ? DUELO.chefes : mundo.mar.chefes));
   // um chefe por passo; com outro vivo, o próximo espera um pouco
   const vez = chefes[r.chefe];
-  if (vez && t >= vez.t && (t >= vez.t + ROTEIRO.esperaDoChefe || !mundo.inimigos.some((i) => i.chefe && i.vida > 0))) {
+  if (vez && t >= vez.t && (t >= vez.t + mundo.mar.esperaDoChefe || !mundo.inimigos.some((i) => i.chefe && i.vida > 0))) {
     r.chefe++;
     const { tipo, final } = vez;
     revezar(mundo);
@@ -167,14 +167,14 @@ export function passoRoteiro(mundo, dt) {
     mundo.eventos.push({ tipo: 'elite-chegou', inimigo: e.tipo, x: p.x, z: p.z });
   }
   const comChefe = mundo.inimigos.some((i) => i.chefe);
-  const respiro = ROTEIRO.respiros.some(([a, b]) => t >= a && t < b);
+  const respiro = mundo.mar.respiros.some(([a, b]) => t >= a && t < b);
   while (r.onda < ondas.length && t >= ondas[r.onda].t) {
     const onda = ondas[r.onda++];
     // no duelo cada navio recebe a sua, menor
     if (!respiro) cadaNavio(mundo, () => lancarOnda(mundo, comChefe || mundo.duelo ? comMetade(onda) : onda));
   }
 
-  r.tubaroes ??= horariosDosTubaroes(mundo.sorte);
+  r.tubaroes ??= horariosDosTubaroes(mundo);
   // com chefe em campo ou em respiro, a visita espera
   if (t >= r.tubaroes[0] && !comChefe && !respiro) {
     // as que venceram na espera viram uma só
@@ -184,11 +184,11 @@ export function passoRoteiro(mundo, dt) {
   }
 
   if (t < r.proximo) return;
-  const janela = ROTEIRO.janelas.find((j) => t < j.ate);
+  const janela = mundo.mar.janelas.find((j) => t < j.ate);
   r.proximo = t + janela.intervalo;
   if (respiro) return;
   const porNavio = 1 + (vivos(mundo).length - 1) * 0.7;
-  const meta = Math.round(curva(ROTEIRO.vivos, t) * (comChefe ? ROTEIRO.fluxoComChefe : 1) * porNavio);
+  const meta = Math.round(curva(mundo.mar.vivos, t) * (comChefe ? mundo.mar.fluxoComChefe : 1) * porNavio);
   const contagem = {};
   let comuns = 0;
   for (const i of mundo.inimigos) {
@@ -295,13 +295,17 @@ export function passoInimigos(mundo, dt) {
       if (Math.abs(i.ex) + Math.abs(i.ez) < 0.05) i.ex = i.ez = 0;
     }
 
+    // atordoado (ramos da campanha) para como o congelado, mas ainda morde
+    const tonto = i.tonto > 0;
+    if (tonto) i.tonto -= dt;
     // chefe congelado só fica lento; os outros param
-    if (!gelado || i.chefe) COMPORTAMENTOS[i.tipo](mundo, i, dt, lento * (gelado ? 0.5 : i.chefe ? 1 : ritmo));
+    // alvo marcado de fase espera no lugar até alguém chegar (nucleo/campanha/objetivos.js)
+    if (((!gelado && !tonto) || i.chefe) && !i.dormindo) COMPORTAMENTOS[i.tipo](mundo, i, dt, lento * (gelado ? 0.5 : i.chefe ? 1 : ritmo));
     else i.vel = 0;
     if (i.fora) continue;
 
     if (i.tipo !== 'tentaculo') {
-      if (!i.chefe && Math.hypot(i.x - j.x, i.z - j.z) > ROTEIRO.longe) {
+      if (!i.chefe && !i.marcado && Math.hypot(i.x - j.x, i.z - j.z) > mundo.mar.longe) {
         const p = pontoNoAnel(mundo, j.rumo, 1.8);
         i.x = p.x; i.z = p.z; i.ex = i.ez = 0; i.alvo = null;
         i.rumo = Math.atan2(j.z - p.z, j.x - p.x);
@@ -317,7 +321,7 @@ export function passoInimigos(mundo, dt) {
           if (sobra > 0) { i.x += (dx / d) * sobra; i.z += (dz / d) * sobra; }
         }
       }
-      if (!dados.voa && !dados.atravessa && i.acao !== 'salto' && i.submerso < 0.5 && !(i.chefe && (i.acao === 'investida' || i.acao === 'mordida'))) empurrarParaFora(mundo, i);
+      if (!dados.voa && !dados.atravessa && i.acao !== 'salto' && i.submerso < 0.5 && !(i.chefe && (i.acao === 'investida' || i.acao === 'mordida' || i.acao === 'rasante'))) empurrarParaFora(mundo, i);
       const longe = Math.hypot(i.x, i.z);
       if (longe > borda - 3) { i.x *= (borda - 3) / longe; i.z *= (borda - 3) / longe; }
     }

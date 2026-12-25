@@ -1,6 +1,8 @@
 // Como cada tipo se mexe e ataca. Assinatura: (mundo, inimigo, dt, ritmo), com ritmo < 1 quando está lento.
+import { bichosDaCampanha } from './bichos-campanha.js';
 import { bichosNovos } from './bichos-novos.js';
 import { holandes, kraken, leviata, megalodonte, tentaculo } from './chefes.js';
+import { dragao } from './chefes/dragao.js';
 import { reicaranguejo } from './chefes/reicaranguejo.js';
 import { INIMIGOS } from './dados/inimigos.js';
 import { angulo, diferenca, distancia, girar } from './geometria.js';
@@ -253,7 +255,7 @@ export const COMPORTAMENTOS = {
   tentaculo, kraken, holandes, leviata, megalodonte, reicaranguejo,
 };
 
-Object.assign(COMPORTAMENTOS, bichosNovos({ navegar, rondar, disparar, pronto }));
+Object.assign(COMPORTAMENTOS, bichosNovos({ navegar, rondar, disparar, pronto }), bichosDaCampanha({ navegar, rondar }), { dragao });
 
 // quando está de lado para o navio, avisa e solta as balas em fila ao longo do casco; devolve true ao atirar
 function salvaDeBordo(mundo, i, dt, ritmo, tiro) {

@@ -23,15 +23,14 @@ const FORMAS = {
   cascudo: { popa: 0.78, meio: 0.1, bico: 4, base: 0.55, sobeProa: 0.05, sobePopa: 0.05, borda: 0.26, bicoMin: 0.4 },
 };
 
-function malha(lista, a, b, c, d, cor) {
+export function malha(lista, a, b, c, d, cor) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
   g.computeVertexNormals();
   lista.push(pintar(g, cor));
 }
 
-export function medidas(navio) {
-  const f = FORMAS[navio.id] ?? FORMAS.viralata;
+export function medidas(navio, f = FORMAS[navio.id] ?? FORMAS.viralata) {
   const meio = navio.comprimento / 2;
   const largo = (navio.largura / 2) * 1.06;
   const planta = (s) => {
@@ -42,8 +41,8 @@ export function medidas(navio) {
   return { f, meio, largo, planta, conves };
 }
 
-function casco(solido, navio, cores) {
-  const { f, meio, largo, planta, conves } = medidas(navio);
+export function casco(solido, navio, cores, m = medidas(navio)) {
+  const { f, meio, largo, planta, conves } = m;
   const barriga = f.barriga ?? 1;
   const N = 18;
   // [fração da largura, altura] do fundo até a borda
@@ -97,7 +96,7 @@ function casco(solido, navio, cores) {
 }
 
 // ---------- pano: velas e bandeiras numa malha só, com o sopro por vértice ----------
-function tecido(pano, nu, nv, ponto, cor, sopro, onda) {
+export function tecido(pano, nu, nv, ponto, cor, sopro, onda) {
   const pos = [];
   const cores = [];
   const vento = [];
@@ -125,7 +124,7 @@ function tecido(pano, nu, nv, ponto, cor, sopro, onda) {
   pano.push(g);
 }
 
-const tom = (cor, k) => `#${new THREE.Color(cor).multiplyScalar(k).getHexString()}`;
+export const tom = (cor, k) => `#${new THREE.Color(cor).multiplyScalar(k).getHexString()}`;
 
 // vela redonda (atravessada), com as duas vergas
 // emblemas das velas, em (p, q) de -1 a 1 no meio do pano
@@ -135,9 +134,9 @@ const EMBLEMAS = {
   touro: (p, q) => (Math.abs(p) < 0.34 - Math.max(0, -q) * 0.22 && q < 0.22 && q > -0.62) || (disco(p, q, 0, 0.46, 0.72) && !disco(p, q, 0, 0.78, 0.68) && q > -0.05),
   escudo: (p, q) => Math.abs(p) < (q > 0 ? 0.55 : 0.55 + q * 0.7) && q < 0.6 && q > -0.75 && !(Math.abs(p) < 0.12 || Math.abs(q - 0.08) < 0.13),
 };
-function velaRedonda(o, x, y0, y1, larg, cor, listra, emblema, tinta = '#3d2638') {
+export function velaRedonda(o, x, y0, y1, larg, cor, listra, emblema, tinta = '#3d2638') {
   const bojo = (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.1 + v * 0.8));
-  const desenho = EMBLEMAS[emblema];
+  const desenho = typeof emblema === 'function' ? emblema : EMBLEMAS[emblema];
   const nu = desenho ? 16 : 8;
   const nv = desenho ? 12 : 6;
   tecido(o.pano, nu, nv, (u, v) => [x + 0.16 + bojo(u, v) * 0.34, y0 + (y1 - y0) * v + Math.sin(Math.PI * u) * 0.12 * (1 - v), (u - 0.5) * larg * (1 - v * 0.16)],
@@ -150,7 +149,7 @@ function velaRedonda(o, x, y0, y1, larg, cor, listra, emblema, tinta = '#3d2638'
 }
 
 // vela latina: triângulo entre o mastro e a retranca, aberta para um bordo
-function velaTriangular(o, x, y0, y1, comp, giro, cor, listra) {
+export function velaTriangular(o, x, y0, y1, comp, giro, cor, listra) {
   const dx = -Math.cos(giro);
   const dz = Math.sin(giro);
   const bojo = (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.08 + v * 0.8));
@@ -186,21 +185,21 @@ function velaLeque(o, x, y0, alt, comp, giro, cor) {
   }
 }
 
-function bandeira(o, x, y, comp, alt, cor, emblema) {
+export function bandeira(o, x, y, comp, alt, cor, emblema) {
   tecido(o.pano, 8, 3, (u, v) => [x - u * comp, y + (v - 0.5) * alt * (1 - u * 0.25), 0],
     (u, v, i, j) => (emblema && j === 1 && i > 1 && i < 5 ? emblema : cor), () => [0, 0, 0], (u) => u);
 }
-function flamula(o, x, y, comp, cor) {
+export function flamula(o, x, y, comp, cor) {
   tecido(o.pano, 8, 1, (u, v) => [x - u * comp, y + (v - 0.5) * 0.28 * (1 - u), 0], () => cor, () => [0, 0, 0], (u) => u * 1.2);
 }
 
-function mastro(o, x, pe, topo, grosso = 0.13, cor = MADEIRA) {
+export function mastro(o, x, pe, topo, grosso = 0.13, cor = MADEIRA) {
   o.solido.push(cil(grosso * 0.7, grosso, topo - pe, cor, { x, y: (pe + topo) / 2 }, 7));
   o.solido.push(cil(grosso * 1.5, grosso * 1.7, 0.16, ESCURO, { x, y: pe + 0.08 }, 8));
 }
 
 // lanterna de gancho: quem a desenha e balança é o navio.js
-function pendurada(o, x, y, z, cor = '#ffcf4a', r = 0.16, pe) {
+export function pendurada(o, x, y, z, cor = '#ffcf4a', r = 0.16, pe) {
   o.pendentes.push({ x, y: y + r * 1.9, z, r, cor });
   if (pe !== undefined) o.solido.push(cil(0.035, 0.045, y + r * 2 - pe, ESCURO, { x, y: (pe + y + r * 2) / 2, z }, 5));
   else o.solido.push(caixa(0.3, 0.05, 0.05, ESCURO, { x: x + 0.13, y: y + r * 1.95, z }));
@@ -208,7 +207,7 @@ function pendurada(o, x, y, z, cor = '#ffcf4a', r = 0.16, pe) {
 
 // cordame: sem contorno e sem sombra, para ficar fino
 const corda = (o, a, b, cor = '#4a3022') => o.luz.push(tubo([a, b], 0.018, cor, 1));
-function estais(o, x, topo, m) {
+export function estais(o, x, topo, m) {
   const { meio, conves, largo, planta, f } = m;
   const alto = topo - 0.18;
   corda(o, [x, alto, 0], [meio * 0.97, conves(1) + f.borda, 0]);
@@ -243,11 +242,11 @@ function galeria(o, navio, m, est) {
   }
 }
 
-function olho(o, x, y, z, lado) {
+export function olho(o, x, y, z, lado) {
   o.solido.push(bola(0.17, '#ffffff', { x, y, z, sz: 0.55 }, 1), bola(0.09, ESCURO, { x: x + 0.05, y, z: z + lado * 0.09 }, 0));
 }
 
-function barrilete(o, x, y, z) {
+export function barrilete(o, x, y, z) {
   o.solido.push(cil(0.2, 0.2, 0.42, '#b5763c', { x, y: y + 0.21, z }, 8), aro(0.2, 0.025, ESCURO, { x, y: y + 0.1, z, rx: Math.PI / 2 }, 8), aro(0.2, 0.025, ESCURO, { x, y: y + 0.32, z, rx: Math.PI / 2 }, 8));
 }
 
@@ -271,7 +270,7 @@ function jolly(o, m) {
 }
 
 // o capitãozinho atrás do leme, com o baú ao lado
-function capitaozinho(o, x, y, z) {
+export function capitaozinho(o, x, y, z) {
   const antes = o.solido.length;
   const casaca = '#c22f3a';
   o.solido.push(
@@ -293,7 +292,7 @@ function capitaozinho(o, x, y, z) {
   for (const g of o.solido.slice(antes)) g.translate(-x, -y, -z).scale(1.15, 1.15, 1.15).translate(x, y, z);
 }
 
-function bau(o, x, y, z) {
+export function bau(o, x, y, z) {
   o.solido.push(caixa(0.3, 0.2, 0.44, '#8a5530', { x, y: y + 0.1, z }), caixa(0.32, 0.21, 0.07, OURO, { x, y: y + 0.1, z }),
     caixa(0.1, 0.26, 0.44, '#8a5530', { x: x - 0.2, y: y + 0.3, z, rz: 0.3 }));
   for (const [dx, dz] of [[0, -0.12], [0.05, 0.03], [-0.04, 0.12], [0.02, -0.02]]) o.luz.push(bola(0.075, '#ffd94a', { x: x + dx, y: y + 0.22, z: z + dz }));

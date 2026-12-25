@@ -7,6 +7,7 @@ import { criarDisparos } from './efeitos/disparos.js';
 import { criarEvoluidas } from './efeitos/evoluidas.js';
 import { criarFestas } from './efeitos/festas.js';
 import { criarMarEventos } from './efeitos/mar-eventos.js';
+import { criarTijolos } from './efeitos/tijolos.js';
 import { criarRaios } from './efeitos/raios.js';
 import { criarEsteira } from './efeitos/esteira.js';
 import { criarNumeros } from './efeitos/numeros.js';
@@ -30,12 +31,14 @@ export function criarEfeitos(palco) {
     ...criarFestas(motor, explosoes, tremer),
     ...criarMarEventos(motor, explosoes, tremer, (forca) => palco.tremer(forca)),
     ...mortes,
+    ...criarTijolos(motor),
     tiro: disparos.tiro,
     chama: disparos.chama,
     nova: disparos.nova,
     raio: raios.soltar,
     acerto(e, mundo) { disparos.acerto(e, mundo, tremer); evoluidas.acerto(e); },
     explosao(e) {
+      if (e.leve) return explosoes.leve(e.x, e.z, e.raio ?? 2.5, e.elemento);
       explosoes.explosao(e.x, e.z, e.raio ?? 2.5, e.elemento);
       evoluidas.explosao(e);
       const dx = eu ? eu.x - e.x : 0;

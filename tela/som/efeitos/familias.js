@@ -1,6 +1,7 @@
 // De que é feito cada inimigo. O que não está na lista cai na família que o nome sugere.
 const FAMILIAS = {
   piranha: 'peixe', tubarao: 'peixe', megalodonte: 'peixe', espada: 'peixe', baiacu: 'peixe', enguia: 'peixe', arraia: 'peixe',
+  jacare: 'carne', sapo: 'gosma', dragonete: 'ave', pinguim: 'ave', dragao: 'monstro',
   caranguejo: 'casco', tartaruga: 'casco', reicaranguejo: 'casco',
   gaivota: 'ave', aguaviva: 'gosma', polvinho: 'gosma', kraken: 'gosma', tentaculo: 'gosma',
   bote: 'madeira', jangada: 'madeira', brulote: 'madeira', canhoneira: 'madeira', corsario: 'madeira', capitao: 'madeira', navio: 'madeira',

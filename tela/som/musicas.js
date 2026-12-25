@@ -44,6 +44,60 @@ export const TEMAS = {
       76 79 76 72 76 79 | 74 79 74 71 74 79 | 78 81 78 74 -1 69 | 71 -1 76 79 -1 76 |
       72 -1 72 76 -1 72 | 71 -1 74 79 -1 83 | 81 78 74 72 69 66 | 67 -1 -1 -1 -1 0`),
   },
+  // tabuleiro: assobiando de ilha em ilha
+  mapa: {
+    colcheia: 0.19, estilo: 'taverna', solista: 'flauta', tempero: 'concha',
+    acordes: 'G C D G Em C D G C G D Em C D G G'.split(' '),
+    melodia: compassos(`
+      67 -1 71 74 -1 71 | 72 -1 76 79 -1 76 | 74 -1 78 81 -1 78 | 79 -1 74 71 -1 0 |
+      76 -1 79 76 -1 71 | 72 74 76 72 -1 67 | 69 -1 74 78 76 74 | 79 -1 -1 -1 -1 0 |
+      76 -1 76 79 -1 76 | 74 -1 71 67 -1 71 | 74 -1 74 78 -1 81 | 79 -1 76 71 -1 0 |
+      72 -1 76 79 81 79 | 78 -1 76 74 -1 69 | 71 74 79 83 -1 79 | 79 -1 -1 -1 -1 0`),
+  },
+  // estaleiro: balanço de oficina, com bigorna
+  estaleiro: {
+    colcheia: 0.2, estilo: 'oficina', solista: 'marimba',
+    acordes: 'F Bb C F Dm Bb C F'.split(' '),
+    melodia: compassos(`
+      69 -1 72 69 -1 65 | 70 -1 74 70 -1 65 | 72 76 79 76 -1 72 | 77 -1 72 69 -1 0 |
+      74 -1 77 74 -1 69 | 74 70 74 77 -1 74 | 76 -1 72 67 72 76 | 77 -1 -1 77 -1 0`),
+  },
+  // um por mundo: escala, solista e tempero próprios; seguem a tensão como as partidas
+  fase1: {
+    colcheia: 0.15, estilo: 'marujada', solista: 'marimba', tempero: 'concha',
+    acordes: 'C F C G Am F G C'.split(' '),
+    melodia: compassos(`
+      72 76 79 76 -1 72 | 77 -1 81 77 -1 72 | 76 79 84 79 -1 76 | 74 -1 79 74 -1 0 |
+      72 -1 76 81 -1 76 | 77 81 84 81 -1 77 | 79 -1 74 71 74 79 | 72 -1 -1 72 -1 0`),
+  },
+  fase2: {
+    colcheia: 0.155, estilo: 'marujada', solista: 'flauta', tempero: 'madeira',
+    acordes: 'Am D Am G Am D E Am'.split(' '),
+    melodia: compassos(`
+      69 -1 72 76 74 72 | 74 -1 78 81 -1 78 | 76 -1 72 69 -1 72 | 71 74 71 67 -1 0 |
+      69 72 76 81 -1 76 | 78 -1 74 69 74 78 | 80 -1 76 71 -1 68 | 69 -1 -1 69 -1 0`),
+  },
+  fase3: {
+    colcheia: 0.165, estilo: 'marujada', solista: 'palheta', tempero: 'coaxo',
+    acordes: 'Em Em Am Em Em C B Em'.split(' '),
+    melodia: compassos(`
+      64 -1 67 70 71 -1 | 67 -1 64 62 64 0 | 69 -1 72 75 76 -1 | 71 -1 67 64 -1 0 |
+      64 67 71 70 71 74 | 72 -1 67 64 -1 67 | 71 -1 75 78 -1 75 | 76 -1 -1 64 -1 0`),
+  },
+  fase4: {
+    colcheia: 0.145, estilo: 'marujada', solista: 'corneta', tempero: 'guerra',
+    acordes: 'E F E Dm E F Dm E'.split(' '),
+    melodia: compassos(`
+      64 -1 64 68 -1 71 | 72 -1 69 65 -1 69 | 71 68 64 71 -1 76 | 74 -1 69 65 -1 0 |
+      76 -1 76 80 -1 83 | 84 -1 81 77 -1 72 | 74 77 74 69 65 69 | 64 -1 -1 64 -1 0`),
+  },
+  fase5: {
+    colcheia: 0.17, estilo: 'marujada', solista: 'sininho', tempero: 'gelo',
+    acordes: 'Cm Ab Fm Cm Ab Fm Bb Cm'.split(' '),
+    melodia: compassos(`
+      72 -1 -1 75 -1 79 | 80 -1 -1 75 -1 72 | 77 -1 80 84 -1 80 | 79 -1 -1 -1 -1 0 |
+      75 -1 80 84 -1 87 | 84 -1 80 77 -1 72 | 74 -1 77 82 -1 77 | 72 -1 -1 72 -1 0`),
+  },
   chefe: {
     colcheia: 0.135, estilo: 'batalha',
     acordes: 'Em Em F Em Em C B Em'.split(' '),

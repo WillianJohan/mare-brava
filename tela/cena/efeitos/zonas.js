@@ -1,5 +1,5 @@
 // Zonas no mar: fogo, óleo, barril, mina, choque, redemoinho e o aviso de golpe.
-import { ligados } from '../../../nucleo/armas/zonas.js';
+import { ligados, pontaDaLingua } from '../../../nucleo/armas/zonas.js';
 import { foco } from '../foco.js';
 import { THREE, toon, peca, juntar, boiar, alturaMar } from '../base.js';
 import { criarAneis } from './anel.js';
@@ -19,6 +19,9 @@ const LARANJA = cor('#ff8a1c');
 const BOLHA = cor('#8b62d6');
 const TINTA = cor('#4a1260');
 const CHOQUE = cor('#5fe8ff');
+const BREU = cor('#06233a');
+const LINGUA = cor('#ff5f7e');
+const FOGO = cor('#ff7a14');
 
 export function criarZonas(palco, tempo) {
   const { cena } = palco;
@@ -94,11 +97,60 @@ export function criarZonas(palco, tempo) {
         const some = Math.min(1, resta * 2);
         const fase = acaso(z.id);
         if (z.tipo === 'anel') aneis.por(z);
-        else if (z.tipo === 'aviso') {
+        else if (z.tipo === 'sombra') {
+          // a sombra cresce enquanto o sapo desce
+          const p = Math.min(1, z.idade / (z.duracao || 1));
+          const r = z.raio * (0.6 + p * 0.7);
+          chao.marca(MARCA.OLEO, z.x, z.z, r, r, 0, fase, BREU, 0.55);
+          chao.marca(MARCA.ANEL, z.x, z.z, r * (2.2 - p), r * (2.2 - p), 0, 0.12, BRANCO, 0.9);
+        } else if (z.tipo === 'lingua') {
+          const ate = pontaDaLingua(z);
+          const c = Math.cos(z.rumo), s = Math.sin(z.rumo);
+          const x0 = z.x - (c * z.comprimento) / 2, z0 = z.z - (s * z.comprimento) / 2;
+          const x1 = x0 + c * ate, z1 = z0 + s * ate;
+          const y = alturaMar(x1, z1, t) + 1.1;
+          faiscas.por((x0 + x1) / 2, y, (z0 + z1) / 2, ate + 0.2, 0.3, 0.55, -z.rumo, 0, 0, LINGUA);
+          luzes.por(x1, y, z1, 0.62, 0.45, 0.62, 0, 0, 0, LINGUA);
+          luzes.por(x1 + c * 0.2, y + 0.25, z1 + s * 0.2, 0.24, 0.18, 0.24, 0, 0, 0, ROSA);
+        } else if (z.tipo === 'bola') {
+          const p = Math.min(1, z.idade / (z.duracao || 1));
+          // cuspida em arco de onde saiu; sem comprimento, é brasa que cai do céu
+          const d = z.comprimento * (1 - p);
+          const x = z.x + Math.cos(z.rumo) * d + (z.comprimento ? 0 : (1 - p) * 4);
+          const zz = z.z + Math.sin(z.rumo) * d;
+          const y = alturaMar(x, zz, t) + (z.comprimento ? 3.2 * (1 - p) + Math.sin(p * Math.PI) * 6 : 0.4 + 17 * (1 - p * p));
+          const r = 0.72 * (1 + Math.sin(t * 30 + z.id) * 0.1);
+          luzes.por(x, y, zz, r, r, r, t * 7, t * 5, 0, FOGO);
+          halos.por(x, y, zz, r * 1.7, r * 1.7, r * 1.7, 0, 0, 0, LARANJA, 0.45);
+          luzes.por(x - 0.1, y + 0.4, zz, r * 0.55, r * 0.55, r * 0.55, 0, 0, 0, AMARELO);
+          for (let k = 1; k <= 4; k++) {
+            const q = Math.max(0, p - k * 0.045);
+            const dq = z.comprimento * (1 - q);
+            const xq = z.x + Math.cos(z.rumo) * dq + (z.comprimento ? 0 : (1 - q) * 4);
+            const zq = z.z + Math.sin(z.rumo) * dq;
+            const yq = alturaMar(xq, zq, t) + (z.comprimento ? 3.2 * (1 - q) + Math.sin(q * Math.PI) * 6 : 0.4 + 17 * (1 - q * q));
+            const e = r * (0.6 - k * 0.11);
+            luzes.por(xq, yq, zq, e, e, e, k, 0, 0, k < 3 ? LARANJA : AMARELO);
+          }
+        } else if (z.tipo === 'aviso') {
           const p = z.duracao > 0 ? Math.min(1, z.idade / z.duracao) : 1;
           const entra = 0.9 + 0.1 * Math.min(1, z.idade * 8);
           if (z.forma === 'faixa') avisos.marca(MARCA.FAIXA, z.x, z.z, z.comprimento / 2, z.largura / 2 * entra, z.rumo, p, MAGENTA);
           else avisos.marca(MARCA.AVISO, z.x, z.z, z.raio * entra, z.raio * entra, 0, p, MAGENTA);
+        } else if (z.tipo === 'geada') {
+          // poça de gelo dos ramos: mancha clara e rala, sem tampar o que anda em cima
+          chao.marca(MARCA.GEADA, z.x, z.z, z.raio * surge, z.raio * surge, 0, fase, CHOQUE, 0.4 * some);
+        } else if (z.tipo === 'fogo' && z.poca) {
+          // fogo de ramo: brasa rasa e três labaredas, para não virar tapete
+          const R = z.raio * surge;
+          chao.marca(MARCA.BRASA, z.x, z.z, R, R, 0, fase, BRASA, 0.55 * some);
+          for (let k = 0; k < 3; k++) {
+            const a = k * 2.1 + fase * 6;
+            const x = z.x + Math.cos(a) * R * 0.45;
+            const zz = z.z + Math.sin(a) * R * 0.45;
+            const s = (0.6 + 0.3 * Math.sin(t * 7 + k * 2)) * surge * some;
+            chamas.por(x, alturaMar(x, zz, t) + s * 0.35, zz, s, s * 1.2, s, 0, Math.sin(t * 6 + k) * 0.28);
+          }
         } else if (z.tipo === 'fogo') {
           const R = z.raio * surge;
           chao.marca(MARCA.BRASA, z.x, z.z, R, R, 0, fase, BRASA, some);

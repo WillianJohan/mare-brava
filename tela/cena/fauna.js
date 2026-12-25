@@ -2,6 +2,10 @@
 // por isso não tem contorno nem cor de perigo.
 import { THREE, toon, juntar, alturaMar } from './base.js';
 import { p } from './ilhas.js';
+import { hora } from './hora.js';
+
+// na campanha as aves têm a cor do mundo (araras, corvos, dragõezinhos) e brejo e lava não têm golfinho
+const PENAS = { '': '#ffffff', praia: '#ffffff', floresta: '#ffd23a', pantano: '#7a7860', dragao: '#ff6a45', gelo: '#ffffff' };
 
 const VOLTA = Math.PI * 2;
 const PEIXES = 7;
@@ -50,6 +54,7 @@ export function criarFauna(palco) {
   respingos.renderOrder = 1;
 
   const novo = () => ({ inicio: -9, x: 0, z: 0, a: 0 });
+  let penas = '';
   const salto = Array.from({ length: PEIXES }, novo);
   const bando = novo(); // os golfinhos pulam juntos, um atrás do outro
 
@@ -107,6 +112,8 @@ export function criarFauna(palco) {
     atualizar(mundo, ilhas, j, t) {
       const { raio } = mundo.config.mapa;
       gaivotas.count = peixes.count = golfinhos.count = respingos.count = 0;
+      if (penas !== hora.tema) gaivotas.material.color.set(PENAS[(penas = hora.tema) || '']);
+      const semGolfinho = hora.tema === 'pantano' || hora.tema === 'dragao';
 
       for (const ilha of ilhas) {
         if (gaivotas.count > 9 || (ilha.x - j.x) ** 2 + (ilha.z - j.z) ** 2 > 70 * 70) continue;
@@ -136,7 +143,8 @@ export function criarFauna(palco) {
         else if (f >= 0) pulo(peixes, s, f, t, 3.4, 2.2, 0.85, 0);
       }
       const passou = t - bando.inicio;
-      if (passou > 4) sortear(bando, t, ilhas, j, raio, 19, 9, 7, 14);
+      if (semGolfinho) bando.inicio = -9;
+      else if (passou > 4) sortear(bando, t, ilhas, j, raio, 19, 9, 7, 14);
       else if (passou >= 0) {
         for (let k = 0; k < GOLFINHOS; k++) {
           const f = ((passou - k * 0.28) % 1.6) / 1.15;

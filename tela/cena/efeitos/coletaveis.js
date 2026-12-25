@@ -54,7 +54,15 @@ export function criarColetaveis(palco, tempo) {
     peca(toro(0.62, 0.09, 4, 10, Math.PI), '#ffcf3a', { x: 0.66, y: 0.22, ry: Math.PI / 2 }),
     peca(caixa(0.4, 0.45, 0.16), '#fff0a0', { y: 0.1, z: 0.66 }),
   ]), 0.09, '#3a1a08');
+  // a moeda da campanha: gira em pé, de frente a cada meia volta
+  const moeda = comBorda(juntar([
+    peca(cilindro(0.72, 0.72, 0.22, 14), '#ffd23a', { rx: Math.PI / 2 }),
+    peca(toro(0.5, 0.09, 4, 14), '#e8930a', { z: 0.12 }),
+    peca(toro(0.5, 0.09, 4, 14), '#e8930a', { z: -0.12 }),
+    peca(bola(0.24, 0), '#fff3a0', { sz: 0.9 }),
+  ]), 0.09, '#5a3300');
   const especiais = {
+    moeda: criarLote(cena, moeda, plano.clone(), 60),
     cura: criarLote(cena, cura, toon(), 24),
     ima: criarLote(cena, ima, toon(), 12),
     vento: criarLote(cena, vento, toon(), 12),
@@ -92,6 +100,13 @@ export function criarColetaveis(palco, tempo) {
         }
         const lote = especiais[c.tipo];
         if (!lote) continue;
+        if (c.tipo === 'moeda') {
+          lote.por(c.x, y + 1.1, c.z, pop, pop, pop, t * 3.2 + c.id);
+          const u = 0.16 * Math.max(0, Math.sin(t * 5 + c.id * 1.7));
+          brilhos.por(c.x + 0.5, y + 1.7, c.z + 0.4, u, u * 1.8, u, 0, 0, 0, HALO);
+          chao.marca(MARCA.ANEL, c.x, c.z, 1.15, 1.15, 0, 0.16, OURO, 0.6);
+          continue;
+        }
         const bauzao = c.tipo === 'bau';
         const s = pop * (bauzao ? 1.25 : 1.05);
         const giro = bauzao ? Math.sin(t * 1.3 + c.id) * 0.5 : Math.sin(t * 1.8 + c.id) * 0.9;

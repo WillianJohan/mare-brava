@@ -40,7 +40,7 @@ function orbitar(mundo, p, dt) {
   for (const i of alvos(mundo, p.x, p.z, p.raio)) {
     if (p.batidas.get(i.id) > agora) continue;
     p.batidas.set(i.id, agora + p.espera);
-    ferirInimigo(mundo, i, p.dano, { empurrao: p.empurrao, de: j, elemento: p.elemento });
+    ferirInimigo(mundo, i, p.dano, { empurrao: p.empurrao, de: j, elemento: p.elemento, t: p.t });
   }
   if (p.batidas.size > 48) for (const [id, ate] of p.batidas) if (ate <= agora) p.batidas.delete(id);
   if (p.coleta) {
@@ -83,7 +83,7 @@ function voltear(mundo, p, dt) {
   for (const i of alvos(mundo, p.x, p.z, p.raio)) {
     if (p.batidas.get(i.id) > p.idade) continue;
     p.batidas.set(i.id, p.idade + (p.volta.roda ? 0.6 : 9));
-    ferirInimigo(mundo, i, p.dano, { empurrao: p.empurrao, de: { x: i.x - p.vx, z: i.z - p.vz } });
+    ferirInimigo(mundo, i, p.dano, { empurrao: p.empurrao, de: { x: i.x - p.vx, z: i.z - p.vz }, t: p.t });
   }
   return true;
 }
@@ -109,7 +109,7 @@ function cair(mundo, p) {
   if (a.t < 1) return true;
   if (p.golpe) {
     // meteoro da Fúria: estoura e deixa fogo
-    const dados = furiaDe(mundo.jogador.navio);
+    const dados = furiaDe(mundo.jogador.furiaDe);
     mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: 'fogo' });
     golpearEm(mundo, dados, p.x, p.z, p.area, p.golpe, { empurrao: 5, de: p, elemento: 'fogo' });
     semear(mundo, { tipo: 'fogo', x: p.x, z: p.z, raio: p.area * 0.75, dano: 4 + mundo.tempo / 40, duracao: dados.fogo });
@@ -118,11 +118,11 @@ function cair(mundo, p) {
     cadaNavio(mundo, () => { if (tocaJogador(mundo, p.x, p.z, p.area)) ferirJogador(mundo, p.dano, p.fonte ?? p.tipo); });
   } else if (p.zona) {
     // o tridente também fere quem está embaixo ao cravar
-    if (p.impacto) explodir(mundo, p.x, p.z, 2.2, p.impacto);
-    semear(mundo, { tipo: p.zona, x: p.x, z: p.z, raio: p.area, dano: p.dano, duracao: p.duracao, evoluido: p.evoluido, saltos: p.saltos });
+    if (p.impacto) explodir(mundo, p.x, p.z, 2.2, p.impacto, { t: p.t });
+    semear(mundo, { tipo: p.zona, x: p.x, z: p.z, raio: p.area, dano: p.dano, duracao: p.duracao, evoluido: p.evoluido, saltos: p.saltos, t: p.t });
     // o tridente só mostra o baque de onde cravou, não o alcance inteiro dos raios
     if (!p.impacto) mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: p.elemento });
-  } else explodir(mundo, p.x, p.z, p.area, p.dano, { empurrao: p.empurrao, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco });
+  } else explodir(mundo, p.x, p.z, p.area, p.dano, { empurrao: p.empurrao, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco, t: p.t });
   return false;
 }
 
@@ -164,10 +164,10 @@ function voar(mundo, p, dt) {
     (p.atingidos ??= []).push(i.id);
     // negativo puxa para o navio; positivo empurra no sentido do tiro
     const de = p.empurrao < 0 ? mundo.jogador : { x: i.x - p.vx, z: i.z - p.vz };
-    const efeito = { empurrao: p.empurrao, de, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco };
-    if (p.golpe) golpear(mundo, furiaDe(mundo.jogador.navio), i, p.golpe, { ...efeito, empurrao: 3 });
+    const efeito = { empurrao: p.empurrao, de, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco, t: p.t };
+    if (p.golpe) golpear(mundo, furiaDe(mundo.jogador.furiaDe), i, p.golpe, { ...efeito, empurrao: 3 });
     else ferirInimigo(mundo, i, p.dano, efeito);
-    if (p.area) explodir(mundo, p.x, p.z, p.area, p.dano, { elemento: p.elemento, poupar: p.atingidos, eco: p.eco });
+    if (p.area) explodir(mundo, p.x, p.z, p.area, p.dano, { elemento: p.elemento, poupar: p.atingidos, eco: p.eco, t: p.t });
     if (p.quiques > 0) return quicar(mundo, p, i);
     if (!aoTocarAlvo(mundo, p, i)) return false;
   }

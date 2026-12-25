@@ -69,7 +69,7 @@ export function rivaisEm(mundo, x, z, raio) {
 export function ferirNavio(mundo, j, dano, { empurrao = 0, de, elemento, lentidao, silencioso } = {}) {
   const autor = mundo.jogador;
   // dentro do tufão não se toca
-  if (j === autor || protegido(j) || mundo.estado !== 'jogando' || (j.furia.t >= 0 && j.navio === 'andorinha')) return;
+  if (j === autor || protegido(j) || mundo.estado !== 'jogando' || (j.furia.t >= 0 && j.furiaDe === 'andorinha')) return;
   const critico = mundo.sorte.proximo() < autor.atributos.critico;
   const tarde = Math.max(0, mundo.tempo - DUELO.encolhe[1]) / DUELO.crescimento;
   let final = dano * danoExtra(autor) * (critico ? vezesDoCritico(autor) : 1) * DUELO.fator * (1 + tarde) * (10 / (10 + j.armadura));
@@ -126,7 +126,7 @@ function acabar(mundo, resultado, vencedor = 0) {
 export const vencerJuntos = (mundo) => acabar(mundo, 'vitoria');
 
 export function encerrar(mundo) {
-  if (mundo.estado === 'fim') return;
+  if (mundo.estado === 'fim' || mundo.vencida) return; // fase vencida não vira naufrágio na comemoração
   if (emCoop(mundo)) {
     if (!vivos(mundo).length) acabar(mundo, 'naufragio');
     return;

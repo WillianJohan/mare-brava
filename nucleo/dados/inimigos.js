@@ -20,12 +20,18 @@ export const INIMIGOS = {
   polvinho: { nome: 'Polvinho', vida: 38, velocidade: 4.6, giro: 2.8, raio: 1, contato: 6, xp: 1.4, tiro: { recarga: 4.5, alcance: 18 } },
   arraia: { nome: 'Arraia', vida: 85, velocidade: 5.2, giro: 2, raio: 1.5, contato: 11, xp: 2.3 },
   fantasma: { nome: 'Barco-fantasma', vida: 120, velocidade: 4.4, giro: 1.4, raio: 1.6, contato: 12, xp: 3.5, atravessa: true, tiro: { dano: 10, recarga: 4, alcance: 19, velocidade: 10, quantidade: 2 } },
+  // só na campanha (nucleo/bichos-campanha.js e chefes/dragao.js)
+  jacare: { nome: 'Jacaré', vida: 95, velocidade: 3.6, giro: 1.6, raio: 1.4, contato: 13, xp: 2.6 },
+  sapo: { nome: 'Sapo-boi', vida: 36, velocidade: 0, giro: 3, raio: 1.1, contato: 7, xp: 1.6 },
+  dragonete: { nome: 'Dragonete', vida: 55, velocidade: 8, giro: 2.4, raio: 1, contato: 9, xp: 2.2, voa: true, tiro: { dano: 12, recarga: 4.2, alcance: 17 } },
+  pinguim: { nome: 'Pinguim', vida: 44, velocidade: 3.6, giro: 3, raio: 0.95, contato: 12, xp: 1.6 },
   tentaculo: { nome: 'Tentáculo', vida: 220, velocidade: 0, giro: 0, raio: 1.4, contato: 14, xp: 1, indigesto: true },
   kraken: { nome: 'Kraken', chefe: true, vida: 2600, velocidade: 3.4, giro: 1.5, raio: 4.6, contato: 22, xp: 40 },
   megalodonte: { nome: 'Megalodonte', chefe: true, vida: 4000, velocidade: 7.2, giro: 1.5, raio: 4.2, contato: 26, xp: 80 },
   holandes: { nome: 'Holandês Voador', chefe: true, vida: 5500, velocidade: 7, giro: 1.1, raio: 3.6, contato: 25, xp: 70 },
   leviata: { nome: 'Leviatã', chefe: true, vida: 10000, velocidade: 6.5, giro: 1.3, raio: 5, contato: 32, xp: 80 },
   reicaranguejo: { nome: 'Rei Caranguejo', chefe: true, vida: 4500, velocidade: 5.6, giro: 1.8, raio: 4.6, contato: 24, xp: 70 },
+  dragao: { nome: 'Dragão do Vulcão', chefe: true, vida: 8000, velocidade: 6.2, giro: 1.6, raio: 4.6, contato: 26, xp: 80 },
 };
 
 // o baiacu cresce enquanto incha: a rede não manda o raio, então os dois lados o tiram daqui

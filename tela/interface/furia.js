@@ -23,11 +23,11 @@ export function criarBotaoFuria(soltar) {
     atualizar(mundo, dt) {
       const j = mundo.jogador;
       const f = j.furia;
-      if (navio !== j.navio) {
-        navio = j.navio;
-        icone.textContent = furiaDe(navio).icone;
+      if (navio !== j.furiaDe) {
+        navio = j.furiaDe;
+        icone.textContent = furiaDe(navio)?.icone ?? '';
       }
-      const sumir = mundo.estado === 'fim' || j.afundado > 0;
+      const sumir = !j.furiaDe || mundo.estado === 'fim' || j.afundado > 0;
       if (botao.hidden !== sumir) botao.hidden = sumir;
       const agora = f.t >= 0 ? 0 : Math.floor(f.carga * 100);
       if (agora !== carga) {

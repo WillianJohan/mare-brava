@@ -5,6 +5,7 @@ import { navioPorId } from '../../nucleo/dados/navios.js';
 import { PRAZO } from '../../nucleo/progresso.js';
 import { resumoDaCarga } from './carga.js';
 import { desenharCarta } from './cartas.js';
+import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { el, relogio } from './comum.js';
 import { criarPainel } from './painel.js';
 import { criarTelasDeSala } from './sala.js';
@@ -86,7 +87,7 @@ export function criarInterface(acoes) {
     };
     marcar(modo);
     const zarpar = () => (modo === 'solo' ? acoes.jogar(navio) : acoes.duelar(modo));
-    const vista = el('div', { class: 'vista' }, botaoSom('redondo som'), nome ? el('button', { type: 'button', class: 'ola', 'aria-label': 'Trocar o nome', ao: () => batismo(nome) }, `🏴‍☠️ Capitão ${nome} ✎`) : null);
+    const vista = el('div', { class: 'vista' }, botaoSom('redondo som'), el('button', { type: 'button', class: 'ola ao-menu', ao: () => acoes.menu() }, '‹ Menu'), nome ? el('button', { type: 'button', class: 'ola', 'aria-label': 'Trocar o nome', ao: () => batismo(nome) }, `🏴‍☠️ Capitão ${nome} ✎`) : null);
     const tela = el('div', { class: 'tela-porto' }, vista,
       el('div', { class: 'quadro' }, el('div', { class: 'bandeira' }, caveira()), el('h1', { class: 'titulo' }, TITULO), corda(), ficha.no, el('div', { class: 'escolha-modo' }, modos, dicaModo), el('button', { type: 'button', class: 'principal', id: 'jogar', ao: zarpar }, '⚓ Zarpar')));
     arrastarTroca(tela, mudar);
@@ -110,13 +111,14 @@ export function criarInterface(acoes) {
   function escolha(mundo) {
     const j = mundo.jogador;
     const bau = mundo.origemOpcoes === 'bau';
+    const ramo = mundo.origemOpcoes === 'ramo' && moduloPorId(mundo.opcoes[0].id);
     const cartas = mundo.opcoes.map((o, i) => desenharCarta(o, j, botao, () => acoes.escolher(i)));
-    const trocar = botao('secundario', `🔄 Trocar cartas (${mundo.trocas})`, () => acoes.trocar(), { disabled: mundo.trocas <= 0 });
+    const trocar = !ramo && botao('secundario', `🔄 Trocar cartas (${mundo.trocas})`, () => acoes.trocar(), { disabled: mundo.trocas <= 0 });
     const prazo = linhaDoPrazo(mundo);
     abrir('escolha', el('div', { class: `tela larga${bau ? ' do-bau' : ''}${mundo.duelo ? ' no-mar' : ''}` },
-      el('header', {}, el('h2', {}, bau ? '🎁 Baú do tesouro!' : `🏴‍☠️ Nível ${mundo.nivel}!`), el('p', {}, 'Toque em uma carta')),
+      el('header', {}, el('h2', {}, ramo ? `${ramo.icone} ${ramo.nome}` : !bau ? `🏴‍☠️ Nível ${mundo.nivel}!` : mundo.fase ? '💀 Elite afundada!' : '🎁 Baú do tesouro!'), el('p', {}, ramo ? 'Escolha um caminho: vale até o fim da fase' : 'Toque em uma carta')),
       prazo.no,
-      el('div', { class: `cartas${cartas.length > 3 ? ' quatro' : ''}` }, cartas), trocar));
+      el('div', { class: `cartas${cartas.length > 3 ? ' quatro' : ''}${ramo ? ' caminhos' : ''}` }, cartas), trocar));
     ({ cheio: barraPrazo, conta: segundos } = prazo);
     teclar = (e) => {
       const n = Number(e.key) - 1;
@@ -151,7 +153,7 @@ export function criarInterface(acoes) {
     const j = mundo.jogador;
     const algoz = mundo.algoz;
     const [icone, titulo, texto] = {
-      vitoria: ['👑', 'Rei dos Sete Mares!', `O ${INIMIGOS[mundo.roteiro.viagem?.chefes.at(-1).tipo]?.nome} foi ao fundo. Rum para toda a tripulação!`],
+      vitoria: ['👑', 'Rei dos Sete Mares!', `O ${INIMIGOS[mundo.roteiro.viagem?.chefes.at(-1)?.tipo]?.nome} foi ao fundo. Rum para toda a tripulação!`],
       minas: ['💥', 'BUM! Minas!', 'Nem pirata teimoso atravessa o anel de minas. Quando a tela avisar, dê meia-volta.'],
       naufragio: [null, 'Naufrágio!', falaDoAlgoz(algoz, INIMIGOS[algoz]?.nome)],
     }[mundo.resultado] ?? [null, 'Fim de jogo', ''];
@@ -176,8 +178,15 @@ export function criarInterface(acoes) {
 
   const salas = criarTelasDeSala({ acoes, abrir: (nome, no) => { painel.mostrar(nome !== 'sala' && nome !== 'fim'); teclar = nome === 'menu' ? (e) => { if (e.code === 'Escape' || e.code === 'KeyP') acoes.continuar(); } : () => {}; abrir(nome, no); }, botao, botaoSom, atual: () => atual });
 
+  // as telas do menu e da campanha, montadas fora daqui
+  function mostrar(nome, no, aoTeclar = () => {}) {
+    painel.mostrar(false);
+    teclar = aoTeclar;
+    abrir(nome, no);
+  }
+
   return {
-    batismo, porto, escolha, pausa, fim,
+    batismo, porto, escolha, pausa, fim, mostrar, botaoSom,
     esperandoSala: salas.esperando, voltando: salas.voltando, sala: salas.sala, erroSala: salas.erro, menu: salas.menu, fimDuelo: salas.fimDuelo,
     qual: () => atual,
     fechar() {

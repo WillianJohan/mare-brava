@@ -1,0 +1,122 @@
+/* O menu inicial, o tabuleiro e o painel da fase. As cores e os botões vêm de estilo.css. */
+
+/* ---------- menu inicial ---------- */
+#telas.campanha-fim, #telas.campanha-montagem, #telas.campanha-pausa, #telas.campanha-convite, #telas.campanha-estaleiro, #telas.campanha-esperando { background: #08263aa8; }
+#telas.inicio { padding: 0; background: linear-gradient(#08263a00 45%, #08263ab0 70%, #08263ae6); }
+.menu-inicial { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 14px); }
+.menu-inicial header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.menu-inicial header .ola { position: static; max-width: 75%; min-height: 40px; }
+.escolhas h1 { text-align: center; font-size: clamp(40px, 13vw, 58px); margin-bottom: 4px; }
+.escolhas { display: grid; gap: 14px; width: min(100%, 420px); align-self: center; }
+.escolha-grande { display: flex; align-items: center; gap: 14px; min-height: 118px; padding: 12px 14px; text-align: left; border-radius: 24px; color: #fff; text-shadow: 0 2px 0 var(--tinta); box-shadow: 0 7px 0 var(--tinta), inset 0 4px 0 #fff5, inset 0 -8px 0 #0003; }
+.escolha-grande:active { translate: 0 5px; box-shadow: 0 2px 0 var(--tinta), inset 0 4px 0 #fff5; }
+.da-campanha { background: linear-gradient(160deg, #35c9b0, #12807f); }
+.da-sobrevivencia { background: linear-gradient(160deg, #ff8a4c, #c2391f); }
+.escolha-grande em { flex: none; font-style: normal; font-size: 46px; line-height: 1; width: 66px; height: 66px; display: grid; place-items: center; background: #fff3; border-radius: 50%; border: 3px solid var(--tinta); }
+.escolha-grande span { display: grid; gap: 2px; min-width: 0; }
+.escolha-grande b { font-size: 28px; line-height: 1.1; }
+.escolha-grande small { font-size: 14px; font-weight: 800; line-height: 1.3; }
+.meu-progresso { justify-self: center; min-height: 44px; }
+.ola.ao-menu { top: calc(var(--safe-t) + 62px); min-height: 40px; }
+.progresso textarea { width: 100%; font: 600 16px/1.3 ui-monospace, monospace; padding: 8px; border: 3px solid var(--tinta); border-radius: 12px; background: #fffaf0; color: var(--tinta); resize: none; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.progresso .acoes { margin: 0; }
+.ficha-save { font-weight: 700; font-size: 14px; }
+.ficha-save b { display: block; font-size: 20px; }
+.aviso-progresso { font-weight: 800; font-size: 14px; color: var(--madeira2); }
+.aviso-progresso:empty { display: none; }
+
+/* deitado: o navio fica de um lado, inteiro, e as escolhas do outro */
+@media (orientation: landscape) {
+  body:has(.menu-inicial) { --lado: min(430px, 54vw); }
+  body:has(.menu-inicial) canvas#jogo { width: calc(100% - var(--lado)); }
+  #telas.inicio { left: auto; width: var(--lado); background: #0f3b57; }
+  .menu-inicial { justify-content: center; gap: 8px; }
+  .escolhas { gap: 12px; }
+  .escolhas h1 { font-size: 34px; margin: 0; }
+  .escolha-grande { min-height: 80px; padding-block: 6px; }
+  .escolha-grande em { width: 52px; height: 52px; font-size: 32px; }
+  .escolha-grande b { font-size: 23px; }
+  .escolha-grande small { font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .ola.ao-menu { top: calc(var(--safe-t) + 60px); }
+}
+
+/* ---------- tabuleiro ---------- */
+/* do painel da partida só sobra o direcional */
+body.tabuleiro #painel .hud, body.tabuleiro #painel .seta, body.tabuleiro #painel .vinheta, body.tabuleiro #furia, body.tabuleiro #furia-dica, body.tabuleiro #faixa { display: none !important; }
+/* o contêiner não pega toque: o dedo passa e pilota. Só botões e cartão respondem */
+#campanha { position: fixed; z-index: 4; inset: 0; pointer-events: none; overflow: hidden; }
+#campanha button, .cartao { pointer-events: auto; }
+.barra-mar { position: absolute; top: calc(var(--safe-t) + 10px); left: calc(var(--safe-l) + 10px); right: calc(var(--safe-r) + 10px); display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "menu moedas . estaleiro" "chip chip chip lugar"; gap: 10px 8px; align-items: center; }
+.barra-mar .menu { grid-area: menu; }
+.moedas { grid-area: moedas; padding: 6px 14px; font-size: 19px; white-space: nowrap; background: var(--ouro); border: 3px solid var(--tinta); border-radius: 99px; box-shadow: 0 4px 0 #0005; font-variant-numeric: tabular-nums; }
+.abre-estaleiro { grid-area: estaleiro; min-height: 46px; font-size: 17px; }
+.chip-sala { grid-area: chip; justify-self: start; min-height: 40px; max-width: 100%; padding: 5px 14px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 99px; background: var(--papel); box-shadow: 0 3px 0 var(--tinta); }
+.chip-sala.junto { background: #8ee08a; }
+.lugar { grid-area: lugar; justify-self: end; max-width: 44vw; padding: 5px 10px; font-size: 13px; font-weight: 900; color: #fff; background: #2b1a10c4; border: 2px solid var(--mundo, var(--corda)); border-radius: 99px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* em pé o cartão fica no alto: a metade de baixo é do polegar */
+.cartao { position: absolute; top: calc(var(--safe-t) + 112px); left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); max-width: 390px; margin-inline: auto; display: grid; gap: 4px; padding: 0 10px 8px; overflow: hidden; background: var(--papel); border: 4px solid var(--tinta); border-radius: 20px; box-shadow: 0 7px 0 #0005; animation: surgir .2s ease-out; }
+.cartao header { margin: 0 -10px; padding: 3px 12px 4px; background: var(--mundo); border-bottom: 3px solid var(--tinta); color: #fff; text-shadow: 0 1px 0 var(--tinta), 0 0 4px var(--tinta); text-align: center; }
+.cartao header small { font-size: 13px; font-weight: 900; }
+.cartao h2 { font-size: 20px; line-height: 1.1; }
+.cartao .alvo { font-size: 16px; font-weight: 900; text-align: center; }
+.cartao ul { list-style: none; display: grid; gap: 2px; font-size: 13.5px; font-weight: 700; }
+.cartao li { display: flex; gap: 7px; align-items: baseline; padding: 0 8px; border-radius: 8px; background: #3a221312; }
+.cartao li i { font-style: normal; flex: none; width: 1.2em; }
+.cartao li.feita { background: #ffd23f77; }
+.cartao footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 4px; }
+.cartao .premio { display: grid; line-height: 1.15; }
+.cartao .premio b { font-size: 20px; }
+.cartao .premio small { font-size: 13px; font-weight: 700; color: var(--madeira); }
+.cartao footer button { flex: 1; max-width: 200px; min-height: 46px; padding-block: 6px; }
+.cartao.trancada { filter: saturate(.4); }
+
+.guia { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 1; }
+.guia b { position: absolute; z-index: 1; left: -26px; top: -18px; min-width: 52px; height: 36px; display: grid; place-items: center; padding: 0 6px; font-size: 17px; color: var(--tinta); background: var(--ouro); border: 3px solid var(--tinta); border-radius: 99px; box-shadow: 0 0 0 3px #fff; text-shadow: none; animation: pulsar .5s ease-in-out infinite alternate; }
+.guia i { position: absolute; left: 0; top: 0; }
+.guia i::after { content: ""; position: absolute; left: 24px; top: -11px; border: 11px solid #0000; border-left: 15px solid var(--ouro); filter: drop-shadow(2px 0 0 var(--tinta)); }
+.recado { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--safe-b) + 26px); width: max-content; max-width: calc(100% - 24px); padding: 8px 16px; font-size: 15px; font-weight: 900; text-align: center; background: var(--papel); border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 0 4px 0 #0006; }
+.convite .codigo-form input { font-size: 16px; }
+.convite .acoes:empty { display: none; }
+
+@media (orientation: landscape) {
+  .barra-mar { grid-template-columns: auto auto auto auto 1fr auto; grid-template-areas: "menu moedas chip lugar . estaleiro"; }
+  .lugar { justify-self: start; max-width: 26vw; }
+  .cartao { top: calc(var(--safe-t) + 68px); left: auto; margin: 0; width: min(340px, 46vw); max-height: calc(100% - var(--safe-t) - var(--safe-b) - 76px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .cartao { gap: 4px; padding-bottom: 6px; }
+  .cartao header { padding-block: 3px; }
+  .cartao header small { display: none; }
+  .cartao h2 { font-size: 19px; }
+  .cartao .alvo { font-size: 15px; }
+  .cartao ul { font-size: 13px; gap: 2px; }
+  .cartao li { padding-block: 0; }
+  .cartao footer button { min-height: 44px; padding-block: 6px; }
+}
+
+/* ---------- painel da fase ---------- */
+body.em-fase #painel .tempo, body.em-fase #painel .abates { display: none; }
+.objetivo { grid-row: 2; grid-column: 1 / -1; display: grid; gap: 6px; width: min(100%, 440px); justify-self: center; }
+.meta { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 8px; padding: 5px 12px 7px; color: var(--tinta); background: var(--papel); border: 3px solid var(--tinta); border-radius: 16px; box-shadow: 0 4px 0 #0005; }
+.meta em { font-style: normal; font-size: 26px; grid-row: span 2; }
+.meta b { font-size: 20px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.medida { height: 8px; border-radius: 9px; background: #3a221333; overflow: hidden; }
+.medida i { display: block; height: 100%; background: #2fb457; transform-origin: left; }
+.selos { display: flex; align-items: center; gap: 6px; }
+.selo-missao { display: flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; font-weight: 900; font-size: 13px; background: #2b1a10c4; border: 2px solid var(--tinta); border-radius: 99px; }
+.selo-missao em { font-style: normal; font-size: 16px; }
+.selo-missao[data-situacao="cumprida"] { background: var(--ouro); color: var(--tinta); box-shadow: 0 0 10px var(--ouro); animation: chamar .3s 4 alternate; }
+.selo-missao[data-situacao="perdida"] { opacity: .45; }
+.moedas-fase { margin-left: auto; font-size: 17px; white-space: nowrap; text-shadow: 0 2px 0 var(--tinta), 0 0 6px var(--tinta); }
+.recado-missao { justify-self: center; padding: 4px 12px; font-size: 13px; font-weight: 900; color: var(--tinta); background: var(--papel); border: 2.5px solid var(--tinta); border-radius: 12px; }
+.recado-missao[data-situacao="cumprida"] { background: var(--ouro); }
+@media (orientation: landscape) {
+  .objetivo { grid-row: 1; grid-column: 2 / span 2; align-self: start; }
+  .meta { padding-block: 2px 4px; }
+  .meta b { font-size: 17px; }
+  .selos { justify-content: center; }
+  .moedas-fase { margin-left: 8px; }
+}

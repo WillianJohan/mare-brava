@@ -4,6 +4,7 @@ import { corDe, foco } from './foco.js';
 import { mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
 import { navioPorId } from '../../nucleo/dados/navios.js';
 import { criarBoca } from './boca.js';
+import { construirBarco } from './barcos/index.js';
 import { construirCasco } from './cascos.js';
 import { criarLanternas } from './lanternas.js';
 import { baseVazia, cesto, construirModulo, plataforma } from './pecas-modulos.js';
@@ -83,6 +84,10 @@ function criarDesenho(palco, fumo) {
   let pisca = 0;
   let velAntes = 0;
   let empina = 0;
+  let parado = true; // para o respingo de quem arranca
+  let balde = 0;
+  let tripulante; // quem e o que o casco da campanha está mostrando
+  let reliquia;
   let fim = 0;
   let fundo = 0; // há quanto tempo está indo ao fundo, no duelo
   let espera = 0;
@@ -98,13 +103,14 @@ function criarDesenho(palco, fumo) {
     descartar(casco);
     casco = [];
     estagio = j.estagio;
-    dados = construirCasco(navio, estagio);
+    tripulante = j.montagem?.tripulacao?.id;
+    reliquia = j.montagem?.reliquia?.id;
+    dados = construirBarco(navio, j.montagem) ?? construirCasco(navio, estagio);
     const solido = juntar(dados.solido);
     por(casco, new THREE.Mesh(solido, matCasco));
     por(casco, contorno(solido, 0.065));
     if (dados.luz.length) por(casco, new THREE.Mesh(juntar(dados.luz), matLuz));
-    const pano = juntar(dados.pano);
-    por(casco, new THREE.Mesh(pano, matPano));
+    if (dados.pano.length) por(casco, new THREE.Mesh(juntar(dados.pano), matPano));
     lanternas.pendurar(dados.pendentes);
   }
 
@@ -141,7 +147,7 @@ function criarDesenho(palco, fumo) {
         let y = dados.alturaEm(x, e.tipo) + 0.04;
         if (haste) { x = haste.x; z = 0; y = haste.topo; }
         else if (e.tipo === 'proa') y += 0.12;
-        const tam = (noMastro ? 1 : 0.94) * (1 + ((m?.nivel ?? 1) - 1) * 0.065 + (m?.evoluido ? 0.08 : 0));
+        const tam = (noMastro ? 1 : 0.94) * (1 + ((m?.nivel ?? 1) - 1) * 0.065 + (m?.evoluido ? 0.08 : 0)) * (dados.porte ?? 1);
         const base = new THREE.Matrix4().makeTranslation(x, y, z);
         const lugar = base.clone().multiply(new THREE.Matrix4().makeRotationY(-angulo)).multiply(new THREE.Matrix4().makeScale(tam, tam, tam));
         const fosco = [];
@@ -156,7 +162,8 @@ function criarDesenho(palco, fumo) {
           }
           fosco.push(...[...pe.solido, ...modelo.solido].map((g) => g.applyMatrix4(lugar)));
           aceso.push(...[...pe.luz, ...modelo.luz].map((g) => g.applyMatrix4(lugar)));
-        } else if (!noMastro) fosco.push(...baseVazia().map((g) => g.applyMatrix4(lugar)));
+        } else if (dados.vazia) fosco.push(...dados.vazia(noMastro).map((g) => g.applyMatrix4(noMastro ? base : lugar)));
+        else if (!noMastro) fosco.push(...baseVazia().map((g) => g.applyMatrix4(lugar)));
         solido.push(...marcar(fosco, vaga));
         luz.push(...marcar(aceso, vaga));
         uCentro.value[vaga].set(x, y, z);
@@ -185,6 +192,18 @@ function criarDesenho(palco, fumo) {
     fumo.bafo(j.x + (x * c - z * s) * escala, grupo.position.y + y * escala, j.z + (x * s + z * c) * escala, tom, tam * escala, dura);
   }
 
+  // água para os lados: a canoa esvaziando o balde e o respingo de quem arranca
+  function respingar(j, x, z, quantos, forca) {
+    const c = Math.cos(j.rumo);
+    const s = Math.sin(j.rumo);
+    for (let k = 0; k < quantos; k++) {
+      const px = x + (Math.random() - 0.5) * 0.5;
+      const fora = (Math.sign(z) || (k % 2 ? 1 : -1)) * forca * (0.6 + Math.random() * 0.8);
+      const lz = z || Math.sign(fora) * j.largura * 0.4;
+      fumo.bafo(j.x + px * c - lz * s, grupo.position.y + 0.4, j.z + px * s + lz * c, 1, 0.45 + Math.random() * 0.35, 0.65, -s * fora, 2 + Math.random() * 2.5, c * fora);
+    }
+  }
+
   return {
     grupo,
     esconder() { grupo.visible = false; navio = null; },
@@ -197,7 +216,8 @@ function criarDesenho(palco, fumo) {
       for (const id in pulos) delete pulos[id];
       montarModulos(j);
       escala = j.escala;
-      impulso = pisca = velAntes = empina = fim = fundo = 0;
+      impulso = pisca = velAntes = empina = fim = fundo = balde = 0;
+      parado = true;
       grupo.visible = true;
       corpo.visible = true;
     },
@@ -222,7 +242,7 @@ function criarDesenho(palco, fumo) {
 
     atualizar(mundo, j, dt, t) {
       if (!navio || navio.id !== j.navio) this.recomecar(j);
-      if (j.estagio !== estagio) {
+      if (j.estagio !== estagio || j.montagem?.tripulacao?.id !== tripulante || j.montagem?.reliquia?.id !== reliquia) {
         montarCasco(j);
         montarModulos(j);
       } else if (mudou(j)) montarModulos(j);
@@ -242,10 +262,19 @@ function criarDesenho(palco, fumo) {
       fundo = mundo.duelo && j.afundado > 0 ? fundo + dt : 0;
       const afunda = fundo || (mundo.resultado === 'naufragio' ? fim : 0);
       const naufraga = afunda > 0;
-      boiar(grupo, j.x, j.z, j.rumo, t, { meioComprimento: j.comprimento / 2, meiaLargura: j.largura / 2, forca: 0.7, afundar: afunda * afunda * 1.1 });
+      const jeito = dados.balanco;
+      boiar(grupo, j.x, j.z, j.rumo, t, { meioComprimento: j.comprimento / 2, meiaLargura: j.largura / 2, forca: jeito?.forca ?? 0.7, afundar: afunda * afunda * 1.1 });
       const rapidez = limitar(j.vel / navio.velocidade, 0, 1.4);
       grupo.rotation.x -= j.curva * 0.22 * Math.min(1, rapidez);
       grupo.rotation.z += empina + rapidez * 0.025;
+      if (jeito) {
+        grupo.rotation.x += jeito.torto + Math.sin(t * jeito.ritmo) * jeito.rolo;
+        grupo.rotation.z += Math.sin(t * jeito.ritmo * 0.7 + 1) * jeito.arfa;
+        if (parado && rapidez > 0.3) respingar(j, j.comprimento * 0.3, 0, 14, 3.5);
+        parado = rapidez < (parado ? 0.3 : 0.12);
+        balde -= dt;
+        if (dados.agua && balde <= 0 && grupo.visible) { balde = 1.7; respingar(j, dados.agua.x, dados.agua.z, 4, 1.6); }
+      }
       if (naufraga) {
         grupo.rotation.y += afunda * afunda * 1.6;
         grupo.rotation.x += afunda * 0.45;
@@ -286,7 +315,7 @@ function criarDesenho(palco, fumo) {
       if (espera <= 0 && grupo.visible) {
         espera = mal ? 0.14 : 0.22;
         if (mal || naufraga) soltar(j, -(0.1 + Math.random() * 0.3) * navio.comprimento, 0.9, (Math.random() - 0.5) * navio.largura * 0.5, 0.12 + Math.random() * 0.12, 0.7, 1);
-        else if (dados.chamine) soltar(j, dados.chamine.x, dados.chamine.y, 0, 0.75, 0.6, 1.3);
+        else if (dados.chamine) soltar(j, dados.chamine.x, dados.chamine.y, dados.chamine.z ?? 0, 0.75, 0.6, 1.3);
       }
     },
   };
@@ -297,7 +326,7 @@ function criarFumaca(palco) {
   // fumaça do casco avariado e das chaminés, solta no mundo
   const fumaca = new THREE.InstancedMesh(juntar([peca(new THREE.IcosahedronGeometry(0.34, 0), '#ffffff')]), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }), BAFOS * NAVIOS);
   fumaca.frustumCulled = false;
-  const bafos = Array.from({ length: BAFOS * NAVIOS }, () => ({ x: 0, y: -9, z: 0, idade: 9, dura: 1, tam: 1 }));
+  const bafos = Array.from({ length: BAFOS * NAVIOS }, () => ({ x: 0, y: -9, z: 0, idade: 9, dura: 1, tam: 1, vx: 0.3, vy: 1.5, vz: 0, queda: 0 }));
   const falso = new THREE.Object3D();
   const cinza = new THREE.Color();
   for (let i = 0; i < BAFOS * NAVIOS; i++) fumaca.setColorAt(i, cinza);
@@ -307,7 +336,8 @@ function criarFumaca(palco) {
   let total = BAFOS;
 
   return {
-    bafo(x, y, z, tom, tam, dura) {
+    // com vy é gota d'água: voa e cai; sem, é fumaça que sobe
+    bafo(x, y, z, tom, tam, dura, vx, vy, vz) {
       const i = proximo % total;
       const b = bafos[i];
       proximo = i + 1;
@@ -317,6 +347,10 @@ function criarFumaca(palco) {
       b.idade = 0;
       b.dura = dura;
       b.tam = tam;
+      b.queda = vy === undefined ? 0 : 11;
+      b.vx = vx ?? 0.3;
+      b.vy = vy ?? 1.5;
+      b.vz = vz ?? 0;
       fumaca.setColorAt(i, cinza.setScalar(tom));
       fumaca.instanceColor.needsUpdate = true;
     },
@@ -332,8 +366,10 @@ function criarFumaca(palco) {
         const u = b.idade / b.dura;
         if (u >= 1) falso.scale.setScalar(0);
         else {
-          b.y += dt * 1.5;
-          b.x += dt * 0.3;
+          b.vy -= dt * b.queda;
+          b.x += dt * b.vx;
+          b.y += dt * b.vy;
+          b.z += dt * b.vz;
           falso.position.set(b.x, b.y, b.z);
           falso.scale.setScalar(b.tam * Math.sin(Math.PI * (0.15 + u * 0.85)) * (0.6 + u));
           falso.rotation.set(i + u, i * 2, 0);

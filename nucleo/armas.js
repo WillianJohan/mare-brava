@@ -11,8 +11,8 @@ export { passoZonas } from './armas/zonas.js';
 // os números só mudam com nível, evolução ou atributos (recalcular cria um objeto novo)
 function numeros(modulo, atributos) {
   const e = modulo.estado;
-  if (e.nivel !== modulo.nivel || e.evoluido !== modulo.evoluido || e.atributos !== atributos) {
-    Object.assign(e, { nivel: modulo.nivel, evoluido: modulo.evoluido, atributos, numeros: numerosDoModulo(modulo, atributos) });
+  if (e.nivel !== modulo.nivel || e.evoluido !== modulo.evoluido || e.ramo !== modulo.ramo || e.atributos !== atributos) {
+    Object.assign(e, { nivel: modulo.nivel, evoluido: modulo.evoluido, ramo: modulo.ramo, atributos, numeros: numerosDoModulo(modulo, atributos) });
   }
   return e.numeros;
 }

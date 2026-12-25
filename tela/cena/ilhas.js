@@ -28,7 +28,7 @@ export function p(geometria, cor, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0,
 }
 
 // disco de anéis com a borda irregular: areia, grama
-function monte(raio, perfil, lados, r, folga) {
+export function monte(raio, perfil, lados, r, folga) {
   const forma = Array.from({ length: lados }, () => 1 + r(-folga, folga));
   const ponto = (anel, i) => {
     const [f, y] = perfil[anel];
@@ -77,7 +77,7 @@ function folha(comp, larg) {
   return g;
 }
 
-function palmeira(pecas, x, z, altura, inclina, r) {
+export function palmeira(pecas, x, z, altura, inclina, r) {
   const base = 0.7;
   const gomos = 5;
   const ponto = (f) => [x + Math.cos(inclina) * f * f * altura * 0.32, base + f * altura, z + Math.sin(inclina) * f * f * altura * 0.32];
@@ -107,11 +107,11 @@ function palmeira(pecas, x, z, altura, inclina, r) {
   for (let i = 0; i < 3; i++) pecas.push(p(new THREE.IcosahedronGeometry(0.27, 0), '#6b3b24', { x: tx + Math.cos(giro + i * 2.1) * 0.26, y: ty - 0.16, z: tz + Math.sin(giro + i * 2.1) * 0.26 }, 0.55));
 }
 
-function rocha(pecas, x, z, s, r, cor = '#8f93a8') {
+export function rocha(pecas, x, z, s, r, cor = '#8f93a8') {
   pecas.push(p(new THREE.DodecahedronGeometry(1, 0), cor, { x, y: s * 0.35 + 0.15, z, rx: r(0, 3), ry: r(0, 3), sx: s * r(0.8, 1.3), sy: s * r(0.7, 1.2), sz: s * r(0.8, 1.2) }));
 }
 
-const ENFEITES = {
+export const ENFEITES = {
   farol(pecas, raio, extra) {
     const s = Math.min(1.25, raio / 4.6);
     for (let i = 0; i < 5; i++) pecas.push(p(new THREE.CylinderGeometry(1.2 - (i + 1) * 0.11, 1.2 - i * 0.11, 1.15, 9), i % 2 ? '#fff6e6' : '#ef4b3c', { y: 1.2 * s + (i + 0.5) * 1.15 * s, s }));

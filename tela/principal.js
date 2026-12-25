@@ -1,7 +1,10 @@
-// Junta tudo: laço do jogo, eventos e troca de telas.
+// Junta tudo: a escolha de modo, o laço, os eventos e a sobrevivência. A campanha mora em campanha/fluxo.js.
 import { criarMundo, passo } from '../nucleo/mundo.js';
 import { soltarFuria } from '../nucleo/furias.js';
 import { escolherOpcao, trocarOpcoes } from '../nucleo/progresso.js';
+import { barcoDoNivel } from '../nucleo/dados/barcos.js';
+import { criarCampanha } from './campanha/fluxo.js';
+import { abrirSave } from './campanha/save.js';
 import { criarPalco } from './cena/base.js';
 import { criarBichos } from './cena/bichos.js';
 import { criarCenario } from './cena/cenario.js';
@@ -15,6 +18,7 @@ import { criarPoderes } from './cena/poderes.js';
 import { criarTiros } from './cena/tiros.js';
 import { criarControles } from './controles.js';
 import { criarInterface } from './interface/interface.js';
+import { criarMenu, criarProgresso } from './interface/menu.js';
 import { guardar, ler } from './memoria.js';
 import { criarSom } from './som.js';
 
@@ -31,12 +35,13 @@ let nome = ler('nome', '');
 const chaveRecorde = () => `mar:${nome}`;
 
 let mundo;
-let modo = 'porto'; // porto | jogando | parado (com tela por cima) | sala | voltando | duelo (o mar nunca para)
+let modo = 'porto'; // menu | campanha | porto | jogando | parado (com tela por cima) | sala | voltando | duelo (o mar nunca para)
 
 // o multiplayer: a ligação só é carregada quando alguém abre ou entra numa sala
 let sessao = null;
 let vez = 0; // muda a cada sala aberta ou largada: resposta atrasada não vale
 let convite = new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '';
+let conviteCampanha = new URLSearchParams(location.search).get('campanha')?.toUpperCase() ?? '';
 let modoSala = 'versus'; // o da sala que se abre
 let passe = null; // { codigo, chave }: para voltar ao mesmo navio se a ligação cair
 const cartas = []; // a leva que já está na tela (ou já escolhida)
@@ -45,11 +50,46 @@ let fora = 0; // há quanto tempo estou eliminado
 
 // cada navio lembra a arma com que a pessoa gosta de zarpar
 const armaDe = (navio) => ler('armas', {})[navio];
-function trocarMundo(navio) {
-  mundo = criarMundo({ navio, arma: armaDe(navio) });
+function usarMundo(novo) {
+  mundo = novo;
   globalThis.partida = mundo; // para testes e para espiar no console
   for (const p of partes) p.recomecar(mundo);
 }
+const trocarMundo = (navio) => usarMundo(criarMundo({ navio, arma: armaDe(navio) }));
+// para fotos e testes no console: ensaiar({ fase: '2-1', navio: 'barco3', montagem }) entra direto nesse mar
+globalThis.ensaiar = (opcoes) => {
+  campanha.sair();
+  usarMundo(criarMundo(opcoes));
+  palco.modoPorto(false);
+  continuar();
+};
+// ---------- menu e campanha ----------
+function abrirMenu() {
+  campanha.sair();
+  modo = 'menu';
+  const save = abrirSave();
+  trocarMundo(save ? barcoDoNivel(save.barco).id : ler('navio', 'andorinha'));
+  palco.modoPorto(true);
+  som.musica('porto');
+  tela.mostrar('inicio', criarMenu({
+    nome, save, campanha: () => abrirCampanha(), sobrevivencia: () => abrirPorto(), progresso: abrirProgresso,
+    trocarNome: () => tela.batismo(nome), botaoSom: tela.botaoSom('redondo som'),
+  }));
+}
+function abrirProgresso() {
+  tela.mostrar('progresso', criarProgresso({ save: abrirSave(), mudou: abrirMenu, voltar: abrirMenu }), (e) => { if (e.code === 'Escape') abrirMenu(); });
+}
+function abrirCampanha(codigo = '') {
+  som.acordar();
+  modo = 'campanha';
+  campanha.entrar(codigo);
+}
+function sairDaCampanha() {
+  conviteCampanha = '';
+  if (location.search) history.replaceState(null, '', location.pathname);
+  abrirMenu();
+}
+
 function abrirPorto(navio = ler('navio', 'andorinha')) {
   modo = 'porto';
   trocarMundo(navio);
@@ -65,6 +105,7 @@ function continuar() {
 
 // false quando não é hora: o espaço segue valendo para o resto
 function soltarAFuria() {
+  if (modo === 'campanha') return campanha.furia();
   if (tela.aberta()) return false;
   if (modo === 'duelo') return sessao.furia();
   return modo === 'jogando' && soltarFuria(mundo);
@@ -88,17 +129,27 @@ const tela = criarInterface({
     continuar();
   },
   escolher(indice) {
-    if (modo === 'duelo') { sessao.escolher(indice); tela.fechar(); controles.soltarTudo(); } else if (escolherOpcao(mundo, indice)) continuar();
+    if (modo === 'campanha') return campanha.escolher(indice);
+    if (modo === 'duelo') { sessao.escolher(indice); tela.fechar(); controles.soltarTudo(); } else if (escolherOpcao(mundo, indice)) { if (mundo.estado === 'escolha') tratarEventos(); else continuar(); }
   },
-  trocar() { if (modo === 'duelo') sessao.trocar(); else if (trocarOpcoes(mundo)) tela.escolha(mundo); },
+  trocar() { if (modo === 'campanha') campanha.trocarCartas(); else if (modo === 'duelo') sessao.trocar(); else if (trocarOpcoes(mundo)) tela.escolha(mundo); },
   pausar,
   continuar() {
+    if (modo === 'campanha') return campanha.continuar();
     if (modo !== 'duelo') return continuar();
     tela.fechar();
     cartas.length = 0; // se há cartas esperando, voltam
   },
   // quem entra só diz como se chama; fica guardado no aparelho
-  batizar(novo) { nome = novo; guardar('nome', nome); abrirPorto(); if (convite) conectar(convite); },
+  batizar(novo) {
+    const primeiro = !nome;
+    nome = novo;
+    guardar('nome', nome);
+    if (convite) { abrirPorto(); conectar(convite); } else if (conviteCampanha) abrirCampanha(conviteCampanha);
+    else if (primeiro || modo === 'menu') abrirMenu();
+    else abrirPorto();
+  },
+  menu: abrirMenu,
   escolherModo(m) { guardar('modo', m); },
   duelar(m) { modoSala = m; som.acordar(); if (nome) conectar(''); else tela.batismo(''); },
   entrarPorCodigo(codigo) { conectar(codigo); },
@@ -112,6 +163,8 @@ const tela = criarInterface({
   sair: () => abrirPorto(mundo.jogador.navio),
   som: { ligado: som.ligado, alternar: som.alternar },
 });
+
+const campanha = criarCampanha({ palco, som, controles, tela, usar: usarMundo, tratar: tratarEventos, nome: () => nome, paraOMenu: sairDaCampanha });
 
 // ---------- sala e duelo ----------
 function largar() {
@@ -272,6 +325,7 @@ function vigiarDuelo(dt) { // dt do relógio de parede: aparelho lento não atra
 }
 
 function pausar() {
+  if (modo === 'campanha') return campanha.pausar();
   if (modo === 'duelo') { if (!tela.aberta() && !acabou) tela.menu(mundo); return; }
   if (modo !== 'jogando' || mundo.estado !== 'jogando') return;
   modo = 'parado';
@@ -296,6 +350,7 @@ function tratarEventos() {
     palco.evento(e, mundo); // antes das partes: o tremor delas pesa pela distância deste
     for (const p of partes) p.reagir(e, mundo);
     tela.reagir(e, mundo);
+    if (modo === 'campanha') { campanha.reagir(e); continue; }
     // no duelo as cartas e o fim são lidos do mundo (vigiarDuelo), e o recorde solo não muda
     if (mundo.duelo) continue;
     if (PESSOAIS.has(e.tipo) && alheio(e, mundo)) continue;
@@ -332,9 +387,9 @@ function quadro(agora) {
       tratarEventos();
     }
     if (sessao) vigiarDuelo(Math.min(0.5, real));
-  }
+  } else if (modo === 'campanha') campanha.quadro(dt, real);
   palco.erguer(modo === 'duelo' && tela.qual() === 'escolha' && innerHeight > innerWidth ? 0.22 : 0);
-  const jogando = modo === 'jogando' || (modo === 'duelo' && !tela.aberta());
+  const jogando = modo === 'jogando' || (modo === 'duelo' && !tela.aberta()) || (modo === 'campanha' && campanha.pilotando());
   const chefe = sessao?.parada ? sessao.jogadores.find((j) => j.id === 1)?.nome ?? '' : '';
   palco.enquadrar(mundo, dt);
   tela.atualizar(mundo, dt, jogando ? controles.direcional() : null, chefe);
@@ -343,19 +398,28 @@ function quadro(agora) {
 }
 
 // no duelo não há pausa: a sessão só fica sabendo que a tela se escondeu
-document.addEventListener('visibilitychange', () => { if (sessao) sessao.ausente(document.hidden); else if (document.hidden) pausar(); });
+document.addEventListener('visibilitychange', () => {
+  if (modo === 'campanha') campanha.escondeu(document.hidden);
+  else if (sessao) sessao.ausente(document.hidden);
+  else if (document.hidden) pausar();
+});
 // com amigo do outro lado, perder o foco não para o mar: só esconder o jogo
-addEventListener('blur', () => { if (!sessao) pausar(); });
+addEventListener('blur', () => { if (!sessao && modo !== 'campanha') pausar(); });
 // há aparelho que não devolve o 'focus' (depois da folha de compartilhar, por exemplo): um toque basta
-addEventListener('pointerdown', () => { if (!document.hidden) sessao?.ausente(false); });
+addEventListener('pointerdown', () => {
+  if (document.hidden) return;
+  sessao?.ausente(false);
+  if (modo === 'campanha') campanha.voltou();
+});
 // no iPhone só o fim do toque libera áudio
 for (const gesto of ['pointerdown', 'pointerup', 'click']) addEventListener(gesto, () => som.acordar());
 addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); pausar(); });
 
-abrirPorto();
+abrirMenu();
 // compila também o que nasce invisível (onda, chuva, anel do tesouro), para não engasgar na primeira vez
 palco.renderizador.compile(palco.cena, palco.camera);
+// quem chega por link vai direto para a sala
 if (!nome) tela.batismo('');
-else if (convite) conectar(convite);
+else if (convite) { abrirPorto(); conectar(convite); } else if (conviteCampanha) abrirCampanha(conviteCampanha);
 requestAnimationFrame(quadro);

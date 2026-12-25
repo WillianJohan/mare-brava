@@ -54,6 +54,11 @@ export function bichos(i, { estouro, agua }) {
     sumir: () => { tom(700, { para: 180, dur: 0.6, volume: 0.09, vib: 25, ritmo: 9, ataque: 0.08 }); chiado(3000, { para: 700, dur: 0.6, volume: 0.08, filtro: 'bandpass', q: 5, ataque: 0.1 }); },
     assombrar: () => { for (const f of [233, 247]) tom(f, { para: f * 1.12, dur: 0.8, volume: 0.09, tipo: 'triangle', vib: 6, ritmo: 5, ataque: 0.25 }); },
     'choque-eletrico': () => { tom(110, { dur: 0.22, volume: 0.2, tipo: 'sawtooth', corte: 2400, vib: 60, ritmo: 47 }); chiado(3800, { dur: 0.2, volume: 0.2, buf: 'estalos', filtro: 'highpass' }); },
+    coaxo: () => { for (const [f, em] of [[190, 0], [150, 0.13]]) tom(varia(f), { para: f * 0.7, dur: 0.12, volume: 0.2, tipo: 'square', corte: 900, q: 8, vib: 40, ritmo: 38, em }); },
+    // Dragão do Vulcão
+    rugido: () => { tom(varia(150), { para: 60, dur: 1.1, volume: 0.34, tipo: 'sawtooth', corte: 900, q: 6, vib: 16, ritmo: 23, ataque: 0.12 }); chiado(700, { para: 200, dur: 1.1, volume: 0.28, buf: 'grave', ataque: 0.15 }); },
+    bafo: () => { chiado(500, { para: 2600, dur: 0.9, volume: 0.5, filtro: 'bandpass', q: 0.8, ataque: 0.08 }); chiado(2600, { dur: 0.8, volume: 0.3, buf: 'estalos', filtro: 'highpass' }); tom(70, { para: 120, dur: 0.8, volume: 0.16, tipo: 'sawtooth', corte: 300 }); },
+    ventania: () => { for (let k = 0; k < 5; k++) chiado(300, { para: 1100, dur: 0.55, volume: 0.3, filtro: 'bandpass', q: 1.2, ataque: 0.25, em: k * 0.78 }); },
     // Rei Caranguejo
     erguer: () => { tom(90, { para: 210, dur: 0.9, volume: 0.2, tipo: 'sawtooth', corte: 700, q: 7, vib: 8, ritmo: 17, ataque: 0.3 }); for (let k = 0; k < 3; k++) pancada(700, { dur: 0.05, volume: 0.16, em: k * 0.22 }); },
     martelada: () => { estouro(1.3); pancada(95, { dur: 0.4, volume: 0.5 }); agua(1, 0.1); },

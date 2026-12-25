@@ -428,7 +428,7 @@ export function criarClima(palco) {
     }
     relampagos.fechar();
 
-    marcarHora(mundo.tempo);
+    marcarHora(mundo.tempo, mundo);
     misturar(cena.fog.color, 'fundo', 'fundo', a, b);
     cena.background.copy(cena.fog.color);
     misturar(hemi.color, 'ceu', 'ceu', a, b);

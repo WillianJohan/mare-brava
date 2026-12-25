@@ -52,10 +52,11 @@ const AMOSTRAS_DE_GRUPO = 24;
 // melhor alvo ao alcance e dentro do arco, somando os dois bordos quando for o caso
 function mirar(ctx, o) {
   const { n, dados } = ctx;
-  const nota = PREFERENCIAS[dados.preferencia ?? 'perto'];
+  const preferencia = n.preferencia ?? dados.preferencia;
+  const nota = PREFERENCIAS[preferencia ?? 'perto'];
   const perto = alvos(ctx.mundo, o.x, o.z, n.alcance);
   if (!perto.length) return null;
-  const salto = dados.preferencia === 'grupo' ? Math.max(1, Math.ceil(perto.length / AMOSTRAS_DE_GRUPO)) : 1;
+  const salto = preferencia === 'grupo' ? Math.max(1, Math.ceil(perto.length / AMOSTRAS_DE_GRUPO)) : 1;
   let melhor = null;
   for (const centro of direcoes(ctx)) {
     for (let k = 0; k < perto.length; k += salto) {
@@ -97,7 +98,7 @@ function salva(ctx, o, mira, quantos) {
       tipo: dados.projetil, x: o.x - Math.sin(rumo) * lado, z: o.z + Math.cos(rumo) * lado, rumo: direcao,
       vx: Math.cos(direcao) * n.velocidade, vz: Math.sin(direcao) * n.velocidade, dano: n.dano, raio: 0.35 * mundo.jogador.atributos.tamanho,
       vida: (n.alcance * 1.15) / n.velocidade, perfura: n.perfura ?? 0, area: n.area ?? 0, empurrao: n.empurrao ?? 0,
-      elemento: n.elemento, duracao: n.duracao ?? 0, evoluido: modulo.evoluido,
+      elemento: n.elemento, duracao: n.duracao ?? 0, evoluido: modulo.evoluido, t: n.t,
     });
   }
   avisarTiro(ctx, o, rumo);
@@ -152,7 +153,8 @@ function lob(ctx, dt) {
       disparar(mundo, {
         tipo: dados.projetil, x: o.x, z: o.z, rumo: Math.atan2(para.z - o.z, para.x - o.x), dano: n.dano, vida: tempo,
         area: n.area, empurrao: n.empurrao ?? 0, elemento: n.elemento, duracao: n.duracao ?? 0, zona: dados.zona, saltos: n.saltos, impacto: (dados.impacto ?? 0) * n.dano,
-        evoluido: modulo.evoluido, arco: { de: { x: o.x, z: o.z }, para, t: 0, altura: 3 + distancia * 0.22 },
+        // só o tridente que liga os irmãos leva a marca: os dois lados desenham os raios por ela
+        t: n.t, evoluido: dados.zona === 'tridente' && modulo.ramo ? !!n.liga : modulo.evoluido, arco: { de: { x: o.x, z: o.z }, para, t: 0, altura: 3 + distancia * 0.22 },
       });
     }
     avisarTiro(ctx, o, Math.atan2(centro.z - o.z, centro.x - o.x));
@@ -173,13 +175,13 @@ function volta(ctx, dt) {
     if (!mira) return false;
     const rumo = Math.atan2(mira.alvo.z - o.z, mira.alvo.x - o.x);
     const quantos = n.quantidade ?? 1;
-    const roda = modulo.evoluido;
+    const roda = modulo.ramo ? !!n.roda : modulo.evoluido;
     for (let k = 0; k < quantos; k++) {
       const giro = rumo + (roda ? (k * VOLTA) / quantos : (k - (quantos - 1) / 2) * 0.55);
       const caminho = roda ? n.alcance * (VOLTA * 0.6 + 2) : n.alcance * 2.4;
       disparar(mundo, {
         tipo: dados.projetil, x: o.x, z: o.z, rumo: giro, dano: n.dano, raio: Math.min(RAIO_DO_LEME, n.area * mundo.jogador.atributos.tamanho), vida: caminho / n.velocidade,
-        empurrao: n.empurrao ?? 0, evoluido: modulo.evoluido, batidas: new Map(), meia: false,
+        empurrao: n.empurrao ?? 0, evoluido: modulo.evoluido, t: n.t, batidas: new Map(), meia: false,
         volta: { de: { x: o.x, z: o.z }, rumo: giro, alcance: roda ? n.alcance * 0.65 : n.alcance, lado: encaixe.angulo < 0 ? -1 : 1, roda },
       });
     }
@@ -205,7 +207,7 @@ function quique(ctx, dt) {
       disparar(mundo, {
         tipo: dados.projetil, x: o.x, z: o.z, rumo, vx: Math.cos(rumo) * n.velocidade, vz: Math.sin(rumo) * n.velocidade, dano: n.dano,
         raio: 0.55 * mundo.jogador.atributos.tamanho, vida: (n.alcance * 1.15) / n.velocidade, area: n.area ?? 0, empurrao: n.empurrao ?? 0,
-        evoluido: modulo.evoluido, quiques: n.saltos,
+        evoluido: modulo.evoluido, quiques: n.saltos, t: n.t,
       });
       if (!k) avisarTiro(ctx, o, rumo);
     }
@@ -223,7 +225,7 @@ function cone(ctx, dt) {
     const rumo = direcoes(ctx).find((r) => perto.some((i) => noSetor(o, i, r, n.arco)));
     if (rumo === undefined) return false;
     for (const i of perto) {
-      if (noSetor(o, i, rumo, n.arco)) ferirInimigo(mundo, i, n.dano, { elemento: n.elemento, duracao: n.duracao });
+      if (noSetor(o, i, rumo, n.arco)) ferirInimigo(mundo, i, n.dano, { elemento: n.elemento, duracao: n.duracao, t: n.t });
     }
     incendiar(mundo, (z) => Math.hypot(z.x - o.x, z.z - o.z) <= n.alcance + z.raio && noSetor(o, { x: z.x, z: z.z, raio: z.raio }, rumo, n.arco));
     mundo.eventos.push({ tipo: 'chama', x: o.x, z: o.z, rumo, alcance: n.alcance, arco: n.arco, evoluido: modulo.evoluido });
@@ -242,7 +244,7 @@ function contato(ctx, dt) {
     const batidos = alvos(mundo, o.x, o.z, n.alcance).filter((i) => noSetor(j, i, rumo, n.arco));
     if (!batidos.length) return false;
     const dano = n.dano * (0.7 + Math.min(1, j.vel / 12));
-    for (const i of batidos) ferirInimigo(mundo, i, dano, { empurrao: n.empurrao, de: j, elemento: n.elemento });
+    for (const i of batidos) ferirInimigo(mundo, i, dano, { empurrao: n.empurrao, de: j, elemento: n.elemento, t: n.t });
     avisarTiro(ctx, o, rumo);
     if (n.area) explodir(mundo, o.x, o.z, n.area, dano * 0.6, { empurrao: n.empurrao, poupar: batidos.map((i) => i.id) });
     return true;
@@ -265,7 +267,7 @@ function raio(ctx, dt) {
       for (let salto = 0; alvo && salto <= n.saltos; salto++) {
         pontos.push({ x: alvo.x, z: alvo.z });
         feridos.add(alvo.id);
-        ferirInimigo(mundo, alvo, n.dano, { elemento: n.elemento });
+        ferirInimigo(mundo, alvo, n.dano, { elemento: n.elemento, raio: true, t: n.t });
         alvo = maisPerto(alvo.x, alvo.z, alvos(mundo, alvo.x, alvo.z, SALTO_DO_RAIO), feridos);
       }
       mundo.eventos.push({ tipo: 'raio', pontos, evoluido: modulo.evoluido });
@@ -283,7 +285,7 @@ function nova(ctx, dt) {
     const perto = alvos(mundo, x, z, n.alcance);
     if (!perto.length) return false;
     mundo.eventos.push({ tipo: 'nova', x, z, raio: n.alcance, elemento: n.elemento });
-    for (const i of perto) ferirInimigo(mundo, i, n.dano, { elemento: n.elemento, duracao: n.duracao, lentidao: n.lentidao, filhos: n.filhos });
+    for (const i of perto) ferirInimigo(mundo, i, n.dano, { elemento: n.elemento, duracao: n.duracao, lentidao: n.lentidao, filhos: n.filhos, t: n.t });
     return true;
   });
 }
@@ -305,7 +307,7 @@ function orbita({ mundo, encaixe, modulo, n, dados }) {
     p.orbita.quantidade = n.quantidade;
     Object.assign(p, {
       dano: n.dano, raio: n.area, empurrao: n.empurrao ?? 0, elemento: n.elemento, evoluido: modulo.evoluido,
-      giro: n.velocidade, distancia: n.alcance, espera: n.recarga, coleta: n.coleta ?? 0,
+      giro: n.velocidade, distancia: n.alcance, espera: n.recarga, coleta: n.coleta ?? 0, t: n.t,
     });
   }
 }
@@ -328,7 +330,7 @@ function largar(ctx, dt) {
       semear(mundo, {
         tipo: dados.zona, x: o.x - Math.sin(j.rumo) * lado, z: o.z + Math.cos(j.rumo) * lado,
         raio: armadilha ? 1.2 : n.area, area: n.area, dano: n.dano, duracao: n.duracao, lentidao: n.lentidao ?? 0,
-        empurrao: n.empurrao ?? 0, filhos: n.filhos ?? 0, evoluido: modulo.evoluido,
+        empurrao: n.empurrao ?? 0, filhos: n.filhos ?? 0, evoluido: modulo.evoluido, t: n.t,
       });
     }
     avisarTiro(ctx, o, j.rumo + encaixe.angulo);
