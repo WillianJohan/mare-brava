@@ -1,5 +1,5 @@
 // O painel do duelo: vidas, placar dos rivais, nome e vida em cima de cada um, faixa do meio e os avisos.
-import { DUELO } from '../../nucleo/duelo.js';
+import { DUELO, escolhendo } from '../../nucleo/duelo.js';
 import { corDe, ehCoop, foco, seguido } from '../cena/foco.js';
 import { el } from './comum.js';
 
@@ -73,8 +73,12 @@ export function criarHudDuelo(naTela = () => null) {
       mostrar(l.etiqueta.no, visto);
     }
     let recado = '';
+    // o mar parou por causa de outra pessoa: diz quem é
+    const lista = eu.opcoes.length ? [] : escolhendo(mundo);
+    const outros = lista.length ? `${lista.map((j) => j.nome || 'Capitão').join(' e ')} ${lista.length > 1 ? 'estão' : 'está'}` : '';
     if (mundo.estado !== 'fim') {
       if (parada) recado = `O capitão ${parada} saiu um instante…`;
+      else if (outros) recado = `⏸ ${outros} escolhendo a carta…`;
       else if (coop) {
         recado = mundo.jogadores.filter((j) => !j.saiu && j.afundado > 0)
           .map((j) => `${j === eu ? 'Volta' : `${j.nome || 'Capitão'} volta`} em ${Math.ceil(j.afundado)}…`).join('\n');
@@ -83,7 +87,7 @@ export function criarHudDuelo(naTela = () => null) {
     }
     mostrar(faixa, !!recado);
     escrever(faixa, recado);
-    if (recado) faixa.classList.toggle('grande', !parada && (coop ? eu.afundado > 0 && !recado.includes('\n') : eu.vidas > 0));
+    if (recado) faixa.classList.toggle('grande', !parada && !outros && (coop ? eu.afundado > 0 && !recado.includes('\n') : eu.vidas > 0));
   }
 
   return {

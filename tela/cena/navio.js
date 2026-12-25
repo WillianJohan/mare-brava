@@ -3,6 +3,7 @@ import { THREE, alturaMar, boiar, contorno, juntar, peca, toon } from './base.js
 import { corDe, foco } from './foco.js';
 import { mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
 import { navioPorId } from '../../nucleo/dados/navios.js';
+import { criarBoca } from './boca.js';
 import { construirCasco } from './cascos.js';
 import { baseVazia, cesto, construirModulo, plataforma } from './pecas-modulos.js';
 
@@ -70,6 +71,7 @@ function criarDesenho(palco, fumo) {
   let casco = null; // malhas do casco atual
   let pecas = null; // malhas dos módulos
   let dados = null;
+  let boca = null;
   let navio = null;
   let estagio = 0;
   const visto = []; // o que já está montado em cada encaixe
@@ -186,6 +188,8 @@ function criarDesenho(palco, fumo) {
 
     recomecar(j) {
       navio = navioPorId(j.navio);
+      boca?.descartar();
+      boca = criarBoca(corpo, navio);
       montarCasco(j);
       for (const id in pulos) delete pulos[id];
       montarModulos(j);
@@ -198,6 +202,7 @@ function criarDesenho(palco, fumo) {
     reagir(evento, j) {
       if (evento.tipo === 'dano-jogador') pisca = 0.4;
       else if (evento.tipo === 'evolucao') impulso += 1.6;
+      else if (evento.tipo === 'engoliu') { boca?.morder(); impulso = Math.min(1.6, impulso + 0.9); }
       else if (evento.tipo === 'instalou') pulos[evento.encaixe] = relogioPecas;
       else if (evento.tipo === 'tiro') {
         const i = typeof evento.encaixe === 'number' ? evento.encaixe : j.encaixes.findIndex((e) => e.id === (evento.encaixe?.id ?? evento.encaixe));
@@ -224,6 +229,7 @@ function criarDesenho(palco, fumo) {
       impulso *= Math.exp(-dt * 7);
       escala += impulso * dt;
       grupo.scale.setScalar(escala);
+      boca.atualizar(mundo, j, dt);
 
       const aceleracao = dt > 0 ? (j.vel - velAntes) / dt : 0;
       velAntes = j.vel;

@@ -217,6 +217,22 @@ export function criarEfeitos(base) {
       if (e.critico) faiscas(e.x, 1.6, e.z, C.amarelo, 3, 10, 0.5);
     },
     morte,
+    // some para dentro da proa: respingo, migalhas puxadas para o navio e um estalo
+    engoliu(e, mundo) {
+      const j = navioDe(mundo, e.quem);
+      const R = Math.max(0.7, e.raio);
+      const s = novo('estalo', e.x, 1.5, e.z, C.creme, R * 1.1, R * 1.9, 0.14);
+      s.alfa = 0.9;
+      if (gasto > 260) return;
+      respingo(e.x, e.z, Math.round(5 + R * 4), 6, R * 0.28);
+      const c = NAVIOS.has(e.inimigo) ? C.madeira : CARNE[e.inimigo] ?? C.cinzaBicho;
+      for (let i = 0; i < 5 + R * 3; i++) {
+        const t = R * r(0.14, 0.26);
+        const p = girar(novo(NAVIOS.has(e.inimigo) ? 'lasca' : 'bola', e.x + r(-R, R), r(0.6, 1.8), e.z + r(-R, R), c, t, t * 0.3, r(0.25, 0.45)), 12);
+        p.vx = (j.x - p.x) * 1.8 + j.vx; p.vz = (j.z - p.z) * 1.8 + j.vz; p.vy = r(3, 6); p.g = 16;
+      }
+      anel(e.x, e.z, R * 0.5, R * 2, 0.35, C.agua, 0.2, 0.7);
+    },
     explosao(e) {
       explosao(e.x, e.z, e.raio ?? 2.5, e.elemento);
       // bomba e afins: o anel mostra o alcance de verdade

@@ -405,12 +405,12 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
 .placar-final tbody i { margin-right: 5px; vertical-align: -2px; }
 .placar-final tr.eu { background: #ffd23f55; }
 
-/* cartas com o mar andando: o véu é leve e, em pé, elas ficam embaixo */
+/* cartas com amigos (o mar para): o véu é leve e, em pé, elas ficam embaixo */
 #telas.escolha:has(.no-mar), #telas.escolha:has(.prazo) { background: #08263a59; }
 .prazo { height: 14px; flex: none; }
 .linha-prazo { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .linha-prazo .prazo { flex: 1; }
-.escudo { font-size: 22px; line-height: 1; }
+.segundos { min-width: 26px; text-align: center; color: #fff; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
 .prazo i { background: var(--ouro); }
 @media (orientation: portrait) {
   .tela.no-mar { margin-bottom: 0; gap: 8px; }

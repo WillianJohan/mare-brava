@@ -6,12 +6,11 @@ import { AZAR, PESOS, PESOS_BAU, PODERES, SORTE_DO_PAPAGAIO, poderPorId } from '
 import { efeitoDaMare } from './mares.js';
 import { calcularAtributos, descreverNiveis } from './numeros.js';
 
-// com amigos o mar não para: segundos para escolher (depois vai a carta mais rara) e até poder abrir outra
-export const PRAZO = 5;
+// com amigos o mar para para todos enquanto alguém escolhe: segundos para escolher (depois vai a carta mais rara) e
+// segundos de jogo até poder abrir outra, para as paradas não emendarem
+export const PRAZO = 10;
 const FOLGA = { coop: 3, versus: 5.5 }; // no versus sobra tempo para o rival acertar entre duas cartas
-// subir de nível deixa imortal: o tempo todo da escolha, um respiro depois dela e nunca menos que ESCUDO ao todo
-const ESCUDO = 3;
-const RESPIRO = 1.5;
+const ESCUDO = 3; // segundos imortal depois de escolher, em todos os modos
 const POUCAS_ARMAS = 3; // até aqui, uma das cartas é sempre arma nova
 
 export const xpParaSubir = (config, nivel) => Math.round((config.nivel.base + config.nivel.porNivel * (nivel - 1)) * config.nivel.crescimento ** (nivel - 1));
@@ -74,11 +73,8 @@ function oferecer(mundo, origem) {
   if (!opcoes.length) { curar(mundo, mundo.jogador.vidaMax * 0.4); return; }
   mundo.origemOpcoes = origem;
   mundo.opcoes = opcoes;
-  if (mundo.duelo) {
-    const j = mundo.jogador;
-    j.prazo = PRAZO;
-    j.protegido = Math.max(j.protegido, PRAZO + RESPIRO);
-  } else mundo.estado = 'escolha';
+  if (mundo.duelo) mundo.jogador.prazo = PRAZO;
+  else mundo.estado = 'escolha';
   mundo.eventos.push({ tipo: origem === 'bau' ? 'bau' : 'cartas' });
 }
 
@@ -196,12 +192,8 @@ export function escolherOpcao(mundo, indice) {
     mundo.eventos.push({ tipo: 'instalou', id: o.id, encaixe: o.encaixe, nova: o.tipo === 'modulo-novo', x: j.x, z: j.z, quem: j.id });
   }
   mundo.opcoes = [];
-  if (mundo.duelo) {
-    j.folga = FOLGA[mundo.duelo.modo];
-    j.protegido = Math.max(RESPIRO, ESCUDO - (PRAZO - j.prazo));
-  } else {
-    mundo.estado = 'jogando';
-    j.protegido = ESCUDO; // no solo o mar parou durante a leitura: o escudo conta daqui
-  }
+  if (mundo.duelo) j.folga = FOLGA[mundo.duelo.modo];
+  else mundo.estado = 'jogando';
+  j.protegido = Math.max(j.protegido, ESCUDO); // o mar parou durante a leitura: o escudo conta daqui
   return true;
 }

@@ -19,14 +19,14 @@ export function criarInterface(acoes) {
   const painel = criarPainel(acoes);
   let atual = null; // porto | escolha | pausa | menu | sala | fim
   let barraPrazo = null;
-  let escudo = null;
+  let segundos = null;
   let abertaEm = 0;
   let teclar = () => {};
 
   const livre = () => performance.now() - abertaEm >= TRAVA;
   function abrir(nome, ...filhos) {
     atual = nome;
-    barraPrazo = escudo = null;
+    barraPrazo = segundos = null;
     abertaEm = performance.now();
     // na sala o navio também fica à mostra em cima, como no porto
     const vitrineDaSala = nome === 'sala' && filhos[0].classList.contains('tela-porto');
@@ -100,13 +100,12 @@ export function criarInterface(acoes) {
   }
 
   // ---------- cartas ----------
-  // a carta aberta não para o mar: a barrinha do prazo e, enquanto dura, o escudo
+  // com amigos há prazo: a barrinha e os segundos que faltam
   function linhaDoPrazo(mundo) {
-    if (!mundo.duelo) return { no: null, cheio: null, guarda: null };
+    if (!mundo.duelo) return { no: null, cheio: null, conta: null };
     const cheio = el('i');
-    const guarda = el('span', { class: 'escudo', role: 'img', 'aria-label': 'Protegido' }, '🛡️');
-    guarda.hidden = !(mundo.jogador.protegido > 0);
-    return { no: el('div', { class: 'linha-prazo' }, guarda, el('div', { class: 'barra prazo', 'aria-label': 'Tempo para escolher' }, cheio)), cheio, guarda };
+    const conta = el('b', { class: 'segundos' }, String(PRAZO));
+    return { no: el('div', { class: 'linha-prazo' }, conta, el('div', { class: 'barra prazo', 'aria-label': 'Tempo para escolher' }, cheio)), cheio, conta };
   }
   function escolha(mundo) {
     const j = mundo.jogador;
@@ -118,7 +117,7 @@ export function criarInterface(acoes) {
       el('header', {}, el('h2', {}, bau ? '🎁 Baú do tesouro!' : `🏴‍☠️ Nível ${mundo.nivel}!`), el('p', {}, 'Toque em uma carta')),
       prazo.no,
       el('div', { class: `cartas${cartas.length > 3 ? ' quatro' : ''}` }, cartas), trocar));
-    ({ cheio: barraPrazo, guarda: escudo } = prazo);
+    ({ cheio: barraPrazo, conta: segundos } = prazo);
     teclar = (e) => {
       const n = Number(e.key) - 1;
       if (mundo.opcoes[n] && livre()) acoes.escolher(n);
@@ -191,7 +190,7 @@ export function criarInterface(acoes) {
     aberta: () => raiz.childElementCount > 0,
     atualizar(mundo, dt, direcional, parada) {
       if (barraPrazo) barraPrazo.style.transform = `scaleX(${Math.max(0, Math.min(1, mundo.jogador.prazo / PRAZO)).toFixed(3)})`;
-      if (escudo) escudo.hidden = !(mundo.jogador.protegido > 0);
+      if (segundos) segundos.textContent = String(Math.max(0, Math.ceil(mundo.jogador.prazo)));
       // no duelo o mar não para debaixo das telas: o painel segue vivo
       painel.atualizar(mundo, dt, direcional, !!atual && !mundo.duelo, parada);
     },

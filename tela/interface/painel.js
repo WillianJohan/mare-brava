@@ -1,4 +1,5 @@
 // Tudo que aparece por cima do mar durante a partida. Só toca no documento quando o valor muda.
+import { maiorPresa } from '../../nucleo/boca.js';
 import { CONFIG } from '../../nucleo/config.js';
 import { ROTEIRO } from '../../nucleo/dados/roteiro.js';
 import { ABERTURA, ADIANTE, ALTURA, RECUO, distanciaDaCamera } from '../cena/enquadre.js';
@@ -101,6 +102,7 @@ export function criarPainel(acoes) {
   let atual = null; // o aviso na tela, para poder voltar
   let guardado = null; // aviso importante interrompido pelo retorno da onda
   let ultimoDano = -1;
+  let contouDaBoca = null;
   let climaAntes = '';
   const ondasResolvidas = new Set();
 
@@ -287,6 +289,10 @@ export function criarPainel(acoes) {
       duelo.atualizar(mundo, parada);
       if (mundo.duelo) duelo.vigiar(mundo, avisar);
       vigiarMar(mundo);
+      if (contouDaBoca !== mundo && mundo.tempo > 5) {
+        contouDaBoca = mundo;
+        if (mundo.tempo < 20) avisar('Vá de proa! 😋', 'Seu navio engole os bichos pequenos', 'ouro', 1, 3.4);
+      }
       apontar(mundo);
       // debaixo do alerta de onda o aviso espera a vez
       if (!parado && onda.hidden && resta > 0 && (resta -= dt) <= 0) {
@@ -323,7 +329,7 @@ export function criarPainel(acoes) {
         resta = 0;
         if (e.tipo === 'onda-surfada') avisar('Surfou! 🏄', '', 'mar', 1, 1.4);
         else avisar('A onda pegou de lado!', '', 'perigo', 2, 1.6);
-      } else if (e.tipo === 'estagio') avisar('Seu navio cresceu!', 'Casco maior e lugar para mais uma arma', 'ouro', 3);
+      } else if (e.tipo === 'estagio') avisar('Seu navio cresceu!', `De proa, já engole até ${maiorPresa(mundo.jogador)?.nome.toLowerCase() ?? 'peixinho'}`, 'ouro', 3, 3.4);
       else if (e.tipo === 'dano-jogador' && (mundo !== mundoAtual || mundo.tempo - ultimoDano > 0.3)) {
         ultimoDano = mundo.tempo;
         const forte = Math.min(1, 0.45 + (e.dano / mundo.jogador.vidaMax) * 4);

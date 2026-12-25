@@ -6,7 +6,7 @@ const VOZES = 28; // fontes tocando ao mesmo tempo; acima disso os efeitos comun
 const hz = (nota) => 440 * 2 ** ((nota - 69) / 12);
 
 // intervalo mínimo entre dois sons iguais: chegam centenas de eventos por segundo
-const ESPERA = { acerto: 0.06, morte: 0.07, explosao: 0.11, raio: 0.12, nova: 0.2, chama: 0.14, 'dano-jogador': 0.18, coleta: 0.045, cura: 0.2, tiro: 0.09, relampago: 0.25, 'onda-gigante': 1.5 };
+const ESPERA = { acerto: 0.06, morte: 0.07, engoliu: 0.09, explosao: 0.11, raio: 0.12, nova: 0.2, chama: 0.14, 'dano-jogador': 0.18, coleta: 0.045, cura: 0.2, tiro: 0.09, relampago: 0.25, 'onda-gigante': 1.5 };
 
 // cada música: compasso em seis (colcheias), um acorde por compasso, melodia em notas MIDI (0 = pausa, -1 = segura)
 const MUSICAS = {
@@ -218,6 +218,12 @@ export function criarSom() {
       tom(380 + Math.random() * 160, { para: 90, dur: 0.11, volume: 0.2, tipo: 'square', corte: 1400 });
       chiado(1800, { para: 300, dur: 0.1, volume: 0.14 });
       if (e.elite) estouro(0.9);
+    },
+    // nhac: a boca fecha (estalo) e engole (glup)
+    engoliu: (e) => {
+      const grave = 1 / Math.max(0.7, e.raio ?? 1);
+      chiado(2600, { para: 500, dur: 0.07, volume: 0.2 });
+      tom(240 * grave, { para: 620 * grave, dur: 0.12, volume: 0.24, tipo: 'triangle' });
     },
     explosao: (e) => estouro(Math.min(1.2, (e.raio ?? 4) / 8)),
     raio: () => { chiado(6000, { para: 1500, dur: 0.16, volume: 0.25, filtro: 'highpass' }); tom(1300, { para: 90, dur: 0.14, volume: 0.12, tipo: 'sawtooth' }); },

@@ -45,11 +45,20 @@ function congelar(mundo, i, { duracao = 1.5, filhos = 0, danoFilhos = 0 }) {
   i.livreDoGelo = mundo.tempo + duracao + FOLGA_DO_GELO;
 }
 
+// a proa engoliu: some inteiro, sem gastar o que deixaria ao morrer (choque da água-viva)
+export function engolir(mundo, i) {
+  if (i.vida <= 0 || i.morto) return;
+  i.vida = 0;
+  i.morto = i.engolido = true;
+  morrer(mundo, i);
+}
+
 // `elo`: quantas explosões em cadeia vieram antes (Bicho-bomba)
 function morrer(mundo, i, elo) {
   const dados = INIMIGOS[i.tipo];
   mundo.abates++;
-  mundo.eventos.push({ tipo: 'morte', x: i.x, z: i.z, inimigo: i.tipo, raio: i.raio, elite: i.elite, chefe: !!dados.chefe, congelado: i.gelo > 0 });
+  if (i.engolido) mundo.eventos.push({ tipo: 'engoliu', x: i.x, z: i.z, inimigo: i.tipo, raio: i.raio });
+  else mundo.eventos.push({ tipo: 'morte', x: i.x, z: i.z, inimigo: i.tipo, raio: i.raio, elite: i.elite, chefe: !!dados.chefe, congelado: i.gelo > 0 });
   if (dados.chefe) {
     mundo.chefesVencidos++;
     mundo.eventos.push({ tipo: 'chefe-morto', inimigo: i.tipo });

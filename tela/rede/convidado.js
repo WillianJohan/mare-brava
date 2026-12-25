@@ -1,5 +1,5 @@
 // O mundo de quem entrou na sala: mostra os outros um pouco atrasados (para interpolar) e prevê o próprio navio.
-import { lemeDe } from '../../nucleo/duelo.js';
+import { escolhendo, lemeDe } from '../../nucleo/duelo.js';
 import { passoJogador } from '../../nucleo/jogador.js';
 import { VOLTA, diferenca } from '../../nucleo/geometria.js';
 import { criarReceptor } from './retrato.js';
@@ -93,8 +93,10 @@ export function criarConvidado(mundo, eu) {
       while (fila.length && fila[0].s <= mostrado) aplicar(fila.shift());
       if (!receptor.base || mundo.estado === 'fim') return;
 
+      // alguém com as cartas abertas: o mar está parado lá, então aqui também
+      const parado = escolhendo(mundo).length > 0;
       if (j.afundado <= 0 && !j.saiu) {
-        passoJogador(falso, lemeDe(j, entrada), dt);
+        if (!parado) passoJogador(falso, lemeDe(j, entrada), dt);
         const f = Math.min(1, dt * 10);
         for (const c in sobra) {
           const parte = sobra[c] * f;
@@ -109,10 +111,10 @@ export function criarConvidado(mundo, eu) {
       }
       if (j.opcoes.length) j.prazo = Math.max(0, j.prazo - dt);
 
-      receptor.avancar(dt);
+      if (!parado) receptor.avancar(dt);
       const prox = fila[0];
       if (prox) receptor.interpolar(prox, Math.max(0, Math.min(1, (mostrado - receptor.base.s) / (prox.s - receptor.base.s || 1))));
-      else mundo.tempo = receptor.base.r.t + Math.min(0.1, Math.max(0, mostrado - receptor.base.s));
+      else mundo.tempo = receptor.base.r.t + (parado ? 0 : 1) * Math.min(0.1, Math.max(0, mostrado - receptor.base.s));
     },
     // limpa as cartas na hora; devolve o lote para o anfitrião conferir
     escolheu() {

@@ -5,7 +5,7 @@ export const ROTEIRO = {
   vivos: [[0, 8], [60, 14], [120, 25], [240, 50], [420, 80], [600, 108], [700, 130], [960, 130]],
   // multiplicadores de vida e de dano de quem nasce
   vida: [[0, 1], [60, 1], [120, 1.25], [240, 2], [360, 3.6], [480, 6.5], [600, 11], [720, 17]],
-  dano: [[0, 0.7], [90, 0.9], [240, 1.1], [360, 1.35], [480, 1.7], [720, 2.5]],
+  dano: [[0, 0.7], [90, 0.9], [240, 1.1], [360, 1.45], [480, 2], [720, 3.2]],
   // vale a primeira janela com `ate` maior que o tempo: pesos dos tipos, segundos entre levas e tamanho máximo da leva
   janelas: [
     { ate: 25, tipos: { piranha: 1 }, intervalo: 1.1, leva: 3 },

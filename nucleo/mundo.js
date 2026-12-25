@@ -5,7 +5,7 @@ import { passoClima } from './clima.js';
 import { passoColeta } from './coleta.js';
 import { CONFIG } from './config.js';
 import { armaValida, navioPorId, vagaDaArma } from './dados/navios.js';
-import { COOP, DUELO, configDoDuelo, criarAlvo, encerrar, lemeDe, passoDuelo } from './duelo.js';
+import { COOP, DUELO, configDoDuelo, criarAlvo, encerrar, escolhendo, esperarEscolhas, lemeDe, passoDuelo } from './duelo.js';
 import { cadaNavio } from './frota.js';
 import { VOLTA } from './geometria.js';
 import { montarGrade } from './grade.js';
@@ -85,6 +85,8 @@ export function passo(mundo, entrada, dt) {
   if (mundo.estado !== 'jogando') return;
   const eu = mundo.jogador;
   eu.entrada = entrada;
+  const parados = escolhendo(mundo);
+  if (parados.length) return esperarEscolhas(mundo, parados, dt);
   andar(mundo, dt);
   if (mundo.duelo) encerrar(mundo); // depois de tudo, para dois que afundam juntos empatarem
   mundo.jogador = eu; // os sistemas trocam de navio pelo caminho

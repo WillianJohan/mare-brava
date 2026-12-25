@@ -18,6 +18,7 @@ const PARADO = { x: 0, z: 0 };
 const POR_RETRATO = 1 / 15;
 const VAGA_GUARDADA = 30000; // quem cai no meio da partida tem esse tempo para voltar ao mesmo navio
 const CALADO = 0.5; // segundos sem direcional até o navio parar
+const SUMIDO = 3; // e até as cartas dele não segurarem mais o mar dos outros
 const PEDIDOS = 8; // por segundo e por convidado, dos que mexem na sala
 
 const RELOGIO = {
@@ -279,6 +280,10 @@ export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, t
       if (encerrada || !mundo || sessao.parada) return;
       // rede engasgada: o navio não segue sozinho até as minas
       for (const [id, c] of convidados) if (s - (c.entradaEm ?? 0) > CALADO) navioNoMar(id).entrada = PARADO;
+      for (const j of mundo.jogadores) {
+        const c = convidados.get(j.id);
+        j.ausente = j.id !== 1 && (!c || !!c.ausente || s - (c.entradaEm ?? 0) > SUMIDO);
+      }
       simular(mundo, { x: eixo(entrada.x), z: eixo(entrada.z) }, dt);
       s += dt;
       repartir();

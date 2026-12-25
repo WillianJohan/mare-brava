@@ -3,6 +3,7 @@ import { COMPORTAMENTOS, empurrarParaFora } from './comportamentos.js';
 import { INIMIGOS } from './dados/inimigos.js';
 import { ROTEIRO, curva } from './dados/roteiro.js';
 import { aparadoNaProa } from './armas/comum.js';
+import { abocanhar } from './boca.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
 import { DUELO, emCoop, engrossar } from './duelo.js';
 import { cadaNavio, comNavio, mirar, navioDe, revezar, vivos } from './frota.js';
@@ -239,7 +240,7 @@ function passoPendencias(mundo) {
     const mortos = r.pendentes.filter((i) => i.vida <= 0 || i.fora);
     if (mortos.length) {
       r.pendentes = r.pendentes.filter((i) => i.vida > 0 && !i.fora);
-      for (const i of mortos) if (!i.fora) aoMorrer(mundo, i);
+      for (const i of mortos) if (!i.fora && !i.engolido) aoMorrer(mundo, i);
     }
   }
   if (r.agenda?.length) {
@@ -321,15 +322,17 @@ export function passoInimigos(mundo, dt) {
       if (longe > borda - 3) { i.x *= (borda - 3) / longe; i.z *= (borda - 3) / longe; }
     }
 
-    if (i.intangivel || i.submerso > 0.5 || (gelado && !i.chefe)) continue;
-    cadaNavio(mundo, () => encostar(mundo, i, dados, dt));
+    if (i.intangivel || i.submerso > 0.5) continue;
+    cadaNavio(mundo, () => encostar(mundo, i, dados, dt, gelado && !i.chefe));
   }
 }
 
-function encostar(mundo, i, dados, dt) {
+function encostar(mundo, i, dados, dt, gelado) {
   const j = mundo.jogador;
   const folga = distanciaAoCasco(j, i.x, i.z) - i.raio;
-  if (folga >= 0 || i.fora) return;
+  if (folga >= 0 || i.fora || i.vida <= 0) return;
+  const mordido = abocanhar(mundo, i);
+  if (i.vida <= 0 || gelado) return; // congelado não fere, mas pode ser engolido
   if (i.tipo === 'brulote') {
     const { dano, area } = dados.explosao;
     ferirJogador(mundo, dano * i.fatorDano, i.tipo);
@@ -338,7 +341,7 @@ function encostar(mundo, i, dados, dt) {
     for (const o of inimigosEm(mundo, i.x, i.z, area)) if (o !== i) ferirInimigo(mundo, o, 90, { empurrao: 8, de: i });
     return;
   }
-  if (dados.contato && i.contatoEm <= 0 && !aparadoNaProa(j, i) && ferirJogador(mundo, dados.contato * i.fatorDano * (i.elite ? 1.3 : 1), i.tipo)) i.contatoEm = 0.9;
+  if (!mordido && dados.contato && i.contatoEm <= 0 && !aparadoNaProa(j, i) && ferirJogador(mundo, dados.contato * i.fatorDano * (i.elite ? 1.3 : 1), i.tipo)) i.contatoEm = 0.9;
   if (i.chefe || i.tipo === 'tentaculo') return;
   // não deixa o bando entrar no casco
   const dx = i.x - j.x;

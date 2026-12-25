@@ -18,7 +18,7 @@ export const DUELO = {
 export const COOP = {
   largada: 9, retorno: 10, maisPorQueda: 4, retornoMaximo: 30, // perto uns dos outros; segundos no fundo
   xpPorAmigo: 0.1, // com n navios vêm mais bichos: cada um leva (1 + 0.1 (n - 1)) / n de cada pérola
-  vidaPorAmigo: 0.9, vidaDoComum: 0.4, danoPorAmigo: 0.3, // o quanto chefes e elites, os comuns e os golpes engrossam
+  vidaPorAmigo: 0.9, vidaDoComum: 0.4, danoPorAmigo: 0.1, // o quanto chefes e elites, os comuns e os golpes engrossam
 };
 export const emCoop = (mundo) => mundo.duelo?.modo === 'coop';
 const amigos = (mundo) => mundo.jogadores.filter((j) => !j.saiu).length;
@@ -171,12 +171,19 @@ function fecharAnel(mundo) {
   mundo.config.mapa.avisoMinas = CONFIG.mapa.avisoMinas * (1 - parte * 0.65);
 }
 
+// quem está com as cartas abertas; enquanto houver alguém, o mar fica parado para todos
+export const escolhendo = (mundo) => (mundo.duelo && mundo.estado === 'jogando' ? mundo.jogadores.filter((j) => j.opcoes.length && !j.saiu && j.afundado < Infinity) : []);
+
+// só o relógio das cartas anda; quem caiu da sala não segura os outros
+export function esperarEscolhas(mundo, lista, dt) {
+  for (const j of lista) if (j.ausente || (j.prazo -= dt) <= 0) comNavio(mundo, j, () => escolherOpcao(mundo, maisRara(j.opcoes)));
+}
+
 export function passoDuelo(mundo, dt) {
   if (!emCoop(mundo)) fecharAnel(mundo);
   for (const j of mundo.jogadores) {
     j.protegido = Math.max(0, j.protegido - dt);
     j.folga = Math.max(0, j.folga - dt);
-    if (j.opcoes.length && (j.prazo -= dt) <= 0) comNavio(mundo, j, () => escolherOpcao(mundo, maisRara(j.opcoes)));
     if (j.afundado > 0 && !j.saiu && j.afundado < Infinity && (j.afundado -= dt) <= 0) voltar(mundo, j);
   }
 }

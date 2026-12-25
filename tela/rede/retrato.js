@@ -15,7 +15,7 @@ const perto = (j, o, folga = 0) => Math.abs(o.x - j.x) <= ALCANCE + folga && Mat
 // ---------- eventos ----------
 const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu']);
 // só enfeite e barulho no lugar: longe da vista não precisa ir
-const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'bolha-estourou']);
+const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'bolha-estourou', 'engoliu']);
 
 // de onde o dono do navio olha: eliminado, ele assiste a quem sobrou
 export const olhos = (mundo, j) => (j.vidas > 0 ? [j] : [j, ...mundo.jogadores.filter((o) => o !== j && o.vidas > 0)]);
@@ -36,6 +36,7 @@ const CAMPOS = {
   tiro: ['x', 'z', 'arma', 'encaixe', 'rumo', 'evoluido', 'quem'],
   acerto: ['x', 'z', 'dano', 'inimigo', 'critico', 'quem', 'alvo'],
   morte: ['x', 'z', 'inimigo', 'raio', 'elite', 'chefe', 'congelado', 'quem'],
+  engoliu: ['x', 'z', 'inimigo', 'raio', 'quem'],
   explosao: ['x', 'z', 'raio', 'elemento', 'quem'],
   chama: ['x', 'z', 'rumo', 'alcance', 'arco', 'evoluido', 'quem'],
   nova: ['x', 'z', 'raio', 'elemento', 'quem'],
