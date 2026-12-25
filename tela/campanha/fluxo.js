@@ -19,6 +19,7 @@ import { abrirSave, gravar } from './save.js';
 
 const PASSO = 1 / 60;
 const PARADO = { x: 0, z: 0 };
+const VOLTANDO = 40000; // a sala guarda a vaga de quem caiu por 30 s
 const INSISTE = 180000; // o anfitrião pode estar no WhatsApp mandando o link
 const PASSAGEIROS = ['sala-nao-existe', 'sem-caminho', 'em-partida', 'ocupado'];
 const PERDAS = { sumiu: 'O colega sumiu', anfitriao: 'O colega fechou a sala', tirado: 'Você saiu da sala' };
@@ -140,12 +141,14 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
     fechar();
     tela.fechar();
     tabuleiroLocal();
-    conectar(codigo);
+    // recarregou no meio da dupla: volta para ela
+    if (!codigo && passe) conectar(passe.codigo, true); else conectar(codigo);
   }
   function sair() {
     if (!ativa) return;
     guardarPosicao();
     ativa = false;
+    guardarPasse(null);
     largarSala();
     fechar();
     raiz.hidden = true;
@@ -155,14 +158,16 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
   }
 
   // ---------- montagem, estaleiro, fase ----------
+  // quem volta a arrumar o barco não está mais pronto
+  const mexendo = () => { if (colega()) sessao.marcar(false); };
   const montagem = criarMontagem({
     ler: () => save,
-    montar(m) { guardar(montar(save, m)); sessao?.equipar(largada(save)); montagem.atualizar(); },
+    montar(m) { mexendo(); guardar(montar(save, m)); sessao?.equipar(largada(save)); montagem.atualizar(); },
     entrar() {
       if (colega()) { sessao.marcar(true); montagem.atualizar(); } else comecarSozinho(proposta);
     },
     voltar: fecharMontagem,
-    abrirEstaleiro: () => abrirEstaleiro(),
+    abrirEstaleiro: () => { mexendo(); abrirEstaleiro(); },
     colega,
   });
   const estaleiro = criarEstaleiro({
@@ -208,6 +213,7 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
   }
   function propor(id) {
     if (janela || onde !== 'mapa' || transicoes.ativa()) return;
+    if (colega() && !casaAberta(sessao.progresso, id)) return avisar(`${colega().nome} ainda não chegou nessa casa.`);
     guardarPosicao();
     if (colega()) sessao.propor(id);
     abrirMontagem(id);
@@ -232,6 +238,7 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
     });
     desfecho.venceu = venceu;
     guardar(desfecho.save);
+    sessao?.equipar(largada(save)); // a Fúria ganha do guardião já vai na próxima
     sessao?.progredir(progresso());
   }
   function mostrarFim() {
@@ -255,7 +262,7 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
     depois = entao;
     if (compartilhado && sessao) {
       sessao.voltarAoMapa();
-      abrir('esperando', el('div', { class: 'tela pergaminho' }, el('h2', {}, 'Esperando o colega…'), el('p', {}, 'O mapa volta já já.')), () => {});
+      abrir('esperando', el('div', { class: 'tela pergaminho' }, el('h2', {}, 'Esperando o colega…'), el('p', {}, 'O mapa volta já já.'), el('div', { class: 'acoes' }, botao('secundario', () => deixarSala(), 'Seguir sozinho'))), () => {});
       return;
     }
     chegarAoMapa(() => tabuleiroLocal());
@@ -280,33 +287,50 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
     sessao = null;
     rede = '';
   }
-  async function conectar(codigo = '') {
+  // { codigo, chave }: quem recarrega ou cai no meio da fase volta ao mesmo navio
+  let passe = null;
+  try { passe = JSON.parse(sessionStorage.getItem('mare:passe')); } catch { /* sem armazenamento */ }
+  function guardarPasse(novo) {
+    passe = novo;
+    try { sessionStorage.setItem('mare:passe', JSON.stringify(novo)); } catch { /* idem */ }
+  }
+  async function conectar(codigo = '', volta = false) {
+    const chave = codigo && passe?.codigo === codigo ? passe.chave : undefined;
     largarSala();
     const minha = vez;
     codigoAlvo = codigo;
     rede = codigo ? 'procurando' : 'abrindo';
     const vale = (fazer) => (...x) => { if (minha === vez) fazer(...x); };
     const ao = {
-      mudou: vale((s) => { if (s) sessao = s; if (janela === 'montagem') montagem.atualizar(); }),
+      mudou: vale((s) => {
+        if (s) sessao = s;
+        if (sessao?.chave && passe?.chave !== sessao.chave) guardarPasse({ codigo: sessao.codigo, chave: sessao.chave });
+        atualizarConvite();
+        if (janela === 'montagem') montagem.atualizar();
+      }),
       onde: () => (onde === 'mapa' && mundo ? { x: mundo.jogador.x, z: mundo.jogador.z, rumo: mundo.jogador.rumo } : null),
       comecou() {}, // o mundo da sala é lido a cada quadro (vigiarSala)
       sozinho: vale(() => { avisar('O colega saiu. O mar é todo seu.'); if (janela === 'montagem') montagem.atualizar(); }),
       proposta: vale((id) => {
         if (onde !== 'mapa' || janela === 'fim' || janela === 'esperando') return;
+        if (janela === 'estaleiro') { proposta = id ?? ''; return; } // a montagem abre ao fechar o estaleiro
         if (id) { if (proposta !== id || janela !== 'montagem') abrirMontagem(id); else montagem.atualizar(); } else if (proposta) { proposta = ''; fechar(); }
       }),
       caiu: vale(caiu),
     };
     try {
       const { criarSala, entrarSala } = await import('../rede/sessao.js');
-      let ate = performance.now() + INSISTE;
+      const comeco = performance.now();
+      let ate = comeco + (volta ? VOLTANDO : INSISTE);
       let nova = null;
       while (!nova && minha === vez) {
         try {
-          nova = await (codigo ? entrarSala({ codigo, nome: nome(), largada: largada(save), ao })
+          nova = await (codigo ? entrarSala({ codigo, nome: nome(), largada: largada(save), chave, ao })
             : criarSala({ nome: nome(), modo: 'campanha', largada: largada(save), progresso: progresso(), ao }));
         } catch (erro) {
-          if (!codigo || !PASSAGEIROS.includes(erro.motivo) || performance.now() > ate) throw erro;
+          // sala cheia pode ser a minha vaga, que a sala ainda não viu cair
+          const minhaVaga = erro.motivo === 'cheia' && chave && performance.now() < comeco + VOLTANDO;
+          if (!codigo || !(PASSAGEIROS.includes(erro.motivo) || minhaVaga) || performance.now() > ate) throw erro;
           if (erro.motivo === 'ocupado') {
             // enquanto o colega termina a fase dele, não desiste
             ate = performance.now() + INSISTE;
@@ -320,19 +344,24 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
       sessao = nova;
       nova.ocupado(onde === 'fase');
       rede = '';
+      atualizarConvite();
       if (!nova.anfitriao) nova.progredir(progresso());
       if (document.hidden) nova.ausente(true);
     } catch (erro) {
       if (minha !== vez) return;
       console.warn(erro);
+      if (volta) { guardarPasse(null); avisar(PERDAS.sumiu, 5000); return conectar(); }
       rede = codigo && navigator.onLine && erro.motivo !== 'sem-internet' ? 'nao-achou' : 'sem-internet';
       if (codigo) avisar(erro.motivo === 'cheia' ? 'Essa sala já tem dois.' : 'Não achei a sala. Confira o código.', 6000);
     }
   }
   function caiu(motivo) {
+    const voltarA = motivo === 'sumiu' && sessao?.chave ? sessao.codigo : '';
     largarSala();
     codigoAlvo = '';
-    avisar(PERDAS[motivo] ?? 'A dupla se desfez', 5000);
+    avisar(voltarA ? 'A ligação caiu. Voltando…' : PERDAS[motivo] ?? 'A dupla se desfez', 5000);
+    // na festa do fim ninguém tira o prêmio da frente: o mapa vem no Continuar
+    if (compartilhado && acabou >= 0 && janela !== 'esperando') compartilhado = false;
     // o mundo era da sala: não anda mais
     if (compartilhado) {
       proposta = '';
@@ -340,7 +369,7 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
       compartilhado = false;
       tabuleiroLocal();
     }
-    conectar();
+    conectar(voltarA, !!voltarA);
   }
   function vigiarSala() {
     const alvo = sessao && sessao.fase !== 'esperando' ? sessao.mundo : null;
@@ -350,15 +379,19 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
       const faseId = alvo.fase.id;
       if (faseId !== 'mapa') {
         proposta = '';
-        transicoes.passar('fase', { faseId }, () => { fechar(); usar(alvo, true); });
+        transicoes.passar('fase', { faseId }, () => { if (sessao?.mundo === alvo) { fechar(); usar(alvo, true); } });
       } else if (janela === 'esperando') {
-        chegarAoMapa(() => usar(alvo, true));
+        chegarAoMapa(() => { if (sessao?.mundo === alvo) { usar(alvo, true); verProposta(); } else tabuleiroLocal(); });
       } else {
         // o colega chegou: o anfitrião continua de onde estava
         if (sessao.anfitriao && onde === 'mapa') colocar(alvo, mundo.jogador);
         usar(alvo, true);
         // a montagem já estava aberta quando o colega chegou: vira proposta
-        if (janela === 'montagem') { sessao.propor(proposta); montagem.atualizar(); }
+        if (janela === 'montagem' && !sessao.proposta) {
+          if (casaAberta(sessao.progresso, proposta)) { sessao.propor(proposta); montagem.atualizar(); } else { proposta = ''; fechar(); }
+        }
+        if (janela === 'convite') fechar();
+        verProposta();
         const c = colegaDaSala();
         if (c) avisar(`${c.nome} está no mar!`);
       }
@@ -367,7 +400,24 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
       else if (janela === 'esperando') chegarAoMapa(() => tabuleiroLocal());
     }
   }
+  // proposta feita enquanto este ainda estava na festa ou chegando
+  function verProposta() {
+    const id = sessao?.proposta?.fase;
+    if (id && janela !== 'estaleiro' && !(janela === 'montagem' && proposta === id)) abrirMontagem(id);
+    else if (id) proposta = id;
+  }
+  // a sala ficou pronta, ou o colega saiu, com a janela aberta
+  let convite = '';
+  const estadoDoConvite = () => `${sessao?.codigo} ${colegaDaSala()?.nome} ${rede}`;
+  function atualizarConvite() {
+    if (janela !== 'convite' || convite === estadoDoConvite()) return;
+    const escrito = document.querySelector('.convite input')?.value;
+    abrirConvite();
+    const campo = document.querySelector('.convite input');
+    if (campo && escrito) campo.value = escrito;
+  }
   function abrirConvite() {
+    convite = estadoDoConvite();
     const codigo = sessao?.codigo ?? '';
     const link = codigo && linkDe(codigo);
     const endereco = el('p', { class: 'link', hidden: true }, link);
@@ -402,6 +452,8 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
   // vai para a sala de outro, ou volta a ficar na sua
   function deixarSala(codigo = '') {
     fechar();
+    depois = null;
+    guardarPasse(null);
     largarSala();
     if (compartilhado) { compartilhado = false; tabuleiroLocal(); }
     conectar(codigo);
@@ -422,7 +474,7 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
         desistir.classList.add('perigo');
         return;
       }
-      if (dupla) return deixarSala();
+      if (compartilhado) return deixarSala(); // com o colega ou não, o mundo é o da sala
       transicoes.passar('mapa', {}, () => { fechar(); compartilhado = false; tabuleiroLocal(); });
     }, naFase ? (dupla ? '🏳️ Desistir e sair da dupla' : '🏳️ Desistir e voltar ao mapa') : '‹ Voltar ao menu');
     const ligado = () => (som.ligado() ? '🔊 Som ligado' : '🔇 Som desligado');
@@ -475,7 +527,7 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
     const perto = mostrarCartao();
     const daVez = casaDaVez(mundo.fase.progresso ?? progresso());
     // a próxima casa tem uma plaquinha, até o navio encostar
-    if (janela || perto?.id === daVez.id) pino.esconder();
+    if (janela || perto?.id === daVez.id || (perto && innerWidth > innerHeight)) pino.esconder();
     else pino.mirar(daVez, daVez.id, { margem: 140 });
     if (!recado.hidden && agora > recadoAte) recado.hidden = true;
   }
@@ -506,7 +558,8 @@ export function criarCampanha({ palco, som, controles, tela, usar: mostrarMundo,
       }
     }
     if (!transicoes.ativa()) {
-      const naSala = daSala();
+      // o colega saiu de vez: a pausa volta a pausar
+      const naSala = daSala() && !(janela === 'pausa' && !colegaDaSala());
       // sozinho, janela aberta para o mar; com amigo, ele segue
       if (naSala || !janela) {
         sobra += naSala ? Math.min(0.2, real) : dt;

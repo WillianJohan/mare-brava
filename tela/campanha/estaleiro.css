@@ -3,9 +3,9 @@
 .estaleiro h2, .estaleiro h3, .montagem h2 { margin: 0; font-weight: 900; line-height: 1.1; }
 .estaleiro .lista, .montagem .lista { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; }
 
-.moeda { display: inline-block; flex: none; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.12em; background: radial-gradient(circle at 35% 30%, #fff6b0, var(--ouro) 45%, #e59400); border: 2px solid var(--tinta); }
-.marca { position: absolute; right: -2px; top: -2px; width: 15px; height: 15px; border-radius: 50%; background: #ff4f2e; border: 2.5px solid var(--tinta); animation: chamar .6s ease-in-out infinite alternate; }
-.novo { padding: 1px 7px; border-radius: 99px; border: 2px solid var(--tinta); background: #ff4f2e; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; line-height: 1.2; rotate: -6deg; animation: chamar .6s ease-in-out infinite alternate; }
+:is(.gaveta, .montagem) .moeda { display: inline-block; flex: none; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.12em; background: radial-gradient(circle at 35% 30%, #fff6b0, var(--ouro) 45%, #e59400); border: 2px solid var(--tinta); }
+:is(.gaveta, .montagem) .marca { position: absolute; right: -2px; top: -2px; width: 15px; height: 15px; border-radius: 50%; background: #ff4f2e; border: 2.5px solid var(--tinta); animation: chamar .6s ease-in-out infinite alternate; }
+.gaveta .novo { padding: 1px 7px; border-radius: 99px; border: 2px solid var(--tinta); background: #ff4f2e; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; line-height: 1.2; rotate: -6deg; animation: chamar .6s ease-in-out infinite alternate; }
 .bolinhas { display: inline-flex; gap: 4px; }
 .bolinhas i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--tinta); background: #3a221322; }
 .bolinhas i.cheia { background: var(--ouro); box-shadow: inset 0 -3px 0 #c77800; }
@@ -82,14 +82,14 @@
 .montagem > header h2 { font-size: 22px; text-shadow: 0 3px 0 var(--tinta), 2px 0 0 var(--tinta), -2px 0 0 var(--tinta), 0 -2px 0 var(--tinta); }
 .montagem > header small { font-size: 13px; font-weight: 800; }
 .montagem > header .redondo { position: relative; width: 46px; height: 46px; font-size: 24px; text-shadow: none; }
-.objetivo { padding: 8px 12px; background: var(--papel); border: 3px solid var(--tinta); border-radius: 16px; box-shadow: 0 4px 0 #0005; }
-.objetivo p { margin: 0 0 3px; text-align: center; font-size: 17px; }
-.objetivo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.objetivo li { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; line-height: 1.35; }
-.objetivo li span { flex: 1; min-width: 0; }
-.objetivo li i { font-style: normal; font-size: 17px; }
-.objetivo li.feita i { color: #c77800; }
-.objetivo li em { display: flex; align-items: center; gap: 4px; font-style: normal; font-weight: 900; }
+.montagem .objetivo { padding: 8px 12px; background: var(--papel); border: 3px solid var(--tinta); border-radius: 16px; box-shadow: 0 4px 0 #0005; }
+.montagem .objetivo p { margin: 0 0 3px; text-align: center; font-size: 17px; }
+.montagem .objetivo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.montagem .objetivo li { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.montagem .objetivo li span { flex: 1; min-width: 0; }
+.montagem .objetivo li i { font-style: normal; font-size: 17px; }
+.montagem .objetivo li.feita i { color: #c77800; }
+.montagem .objetivo li em { display: flex; align-items: center; gap: 4px; font-style: normal; font-weight: 900; }
 .convés { min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
 .nome-barco { margin: 0; color: #fff; font-size: 15px; font-weight: 900; text-shadow: 0 2px 0 var(--tinta); }
 .arrumar { display: flex; align-items: center; justify-content: center; gap: 16px; width: 100%; }
@@ -97,7 +97,7 @@
 .arrumar button.vaga { font-size: 27px; color: var(--tinta); }
 .arrumar button.vaga.depois { background: #fff0ccd9; font-size: 30px; }
 .arrumar button.vaga small { font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }
-.convite { animation: convidar .55s ease-in-out infinite alternate; }
+:is(.vaga, .passiva).convite { animation: convidar .55s ease-in-out infinite alternate; }
 .vaga.convite { box-shadow: 0 0 0 3px #fff, 0 0 14px 6px var(--ouro); }
 @keyframes convidar { to { scale: 1.12; background: var(--ouro); } }
 .passivas { flex: none; width: 118px; display: grid; gap: 9px; }
@@ -108,13 +108,13 @@
 .passiva.fechada { background: #cdbf9f; opacity: .8; }
 .passiva.vazia { border-style: dashed; }
 .pe { display: grid; gap: 8px; width: min(100%, 420px); justify-self: center; padding-bottom: 5px; }
-.colega { margin: 0; display: flex; align-items: center; gap: 8px; padding: 4px 12px; background: var(--papel); border: 3px solid var(--tinta); border-radius: 99px; font-size: 14px; }
-.colega b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.colega em { font-style: normal; font-size: 13px; font-weight: 900; color: var(--madeira); }
-.colega.pronto { background: #c9f5b8; }
-.colega.pronto em { color: #1c7a3a; }
-.zarpar { min-height: 64px; font-size: 30px; border-radius: 22px; }
-.zarpar.esperando { font-size: 19px; background: #6fcf6a; }
+.montagem .colega { margin: 0; display: flex; align-items: center; gap: 8px; padding: 4px 12px; background: var(--papel); border: 3px solid var(--tinta); border-radius: 99px; font-size: 14px; }
+.montagem .colega b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.montagem .colega em { font-style: normal; font-size: 13px; font-weight: 900; color: var(--madeira); }
+.montagem .colega.pronto { background: #c9f5b8; }
+.montagem .colega.pronto em { color: #1c7a3a; }
+.montagem .zarpar { min-height: 64px; font-size: 30px; border-radius: 22px; }
+.montagem .zarpar.esperando { font-size: 19px; background: #6fcf6a; }
 
 .veu { position: absolute; z-index: 2; inset: 0; display: flex; align-items: flex-end; justify-content: center; background: #08263a99; }
 .folha { width: min(100%, 460px); max-height: 72%; display: flex; flex-direction: column; background: var(--papel); border: 4px solid var(--tinta); border-bottom: 0; border-radius: 24px 24px 0 0; box-shadow: inset 0 4px 0 var(--corda); animation: surgir .2s ease-out; }
@@ -134,7 +134,7 @@
   .gaveta nav button { min-height: 44px; }
   .montagem { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 14px; }
   .montagem > header { grid-area: 1 / 1; }
-  .objetivo { grid-area: 2 / 1; }
+  .montagem .objetivo { grid-area: 2 / 1; }
   .pe { grid-area: 3 / 1; align-self: end; }
   .convés { grid-area: 1 / 2 / span 3 / auto; }
   .nome-barco { display: none; }
@@ -153,8 +153,8 @@
 }
 @media (orientation: portrait) and (max-height: 700px) {
   .montagem { gap: 5px; }
-  .objetivo { padding-block: 5px; }
+  .montagem .objetivo { padding-block: 5px; }
   .nome-barco { display: none; }
-  .zarpar { min-height: 56px; font-size: 26px; }
+  .montagem .zarpar { min-height: 56px; font-size: 26px; }
 }
-@media (prefers-reduced-motion: reduce) { .convite { background: var(--ouro); } }
+@media (prefers-reduced-motion: reduce) { :is(.vaga, .passiva).convite { background: var(--ouro); } }
