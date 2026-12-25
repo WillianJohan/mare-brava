@@ -1,8 +1,10 @@
 // As telas do multiplayer: a sala de espera, os erros de ligação, o menu que não para o mar e o fim do duelo.
+import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { NAVIOS, navioPorId } from '../../nucleo/dados/navios.js';
 import { corDe, ehCoop } from '../cena/foco.js';
 import { el, relogio } from './comum.js';
 import { caveira } from './pirata.js';
+import { arrastarTroca, criarVitrine, vizinho } from './vitrine.js';
 
 const ERROS = {
   'sala-nao-existe': ['Essa sala não existe', 'Confira o código ou peça um link novo.'],
@@ -51,13 +53,12 @@ export function criarTelasDeSala({ acoes, abrir, botao, botaoSom, atual }) {
   }
 
   // montada uma vez por sala; depois só o que muda é trocado, para o campo não perder o foco
-  let montada = null; // { no, sessao, lista, estado, navio, zarpar }
+  let montada = null; // { no, sessao, lista, estado, ficha, vista, zarpar, marcar, prontos }
   function montar(s) {
     const link = linkDe(s.codigo);
     const coop = s.modo === 'coop';
     const lista = el('ul', { class: 'capitaes' });
     const estado = el('p', { class: 'espera', role: 'status' });
-    const navio = el('b');
     const zarpar = s.anfitriao ? botao('principal', '⚓ Zarpar!', () => s.comecar()) : null;
     const mandar = botao(s.anfitriao ? 'principal mandar' : 'secundario mandar', '📤 Mandar o link', async () => {
       try {
@@ -66,36 +67,33 @@ export function criarTelasDeSala({ acoes, abrir, botao, botaoSom, atual }) {
       } catch (erro) {
         if (erro.name === 'AbortError') return;
         // sem área de transferência: deixa o link marcado para copiar à mão
+        endereco.hidden = false;
         getSelection().selectAllChildren(endereco);
         mandar.textContent = 'Copie o link marcado';
       }
     });
-    const endereco = el('p', { class: 'link' }, link);
-    const trocar = (passo) => {
-      const meu = s.jogadores.find((j) => j.id === s.eu)?.navio;
-      const i = NAVIOS.findIndex((n) => n.id === meu);
-      acoes.navioNaSala(NAVIOS[(i + passo + NAVIOS.length) % NAVIOS.length].id);
-    };
-    const no = el('div', { class: 'tela pergaminho sala' },
-      titulo(coop ? 'Coop: juntos contra o mar' : 'Versus: um contra o outro'),
-      el('p', { class: 'suave' }, 'Código da sala'),
-      el('p', { class: 'codigo' }, s.codigo),
-      endereco, mandar, lista,
-      el('div', { class: 'seletor' },
-        el('button', { type: 'button', class: 'redondo', 'aria-label': 'Navio anterior', ao: () => trocar(-1) }, '‹'),
-        el('div', {}, el('small', {}, 'Seu navio'), navio),
-        el('button', { type: 'button', class: 'redondo', 'aria-label': 'Próximo navio', ao: () => trocar(1) }, '›')),
-      estado, zarpar,
-      el('p', { class: 'suave dica' }, s.anfitriao ? 'Mandou o link? Volte para cá: o mar roda no seu aparelho' : 'Deixe o jogo aberto até zarpar'),
-      el('div', { class: 'rodape' }, botao('secundario', '‹ Voltar', () => acoes.sairDaSala()), campoCodigo()));
-    return { no, sessao: s, lista, estado, navio, zarpar };
+    const endereco = el('p', { class: 'link', hidden: true }, link);
+    const meu = () => s.jogadores.find((j) => j.id === s.eu);
+    const trocar = (passo) => acoes.navioNaSala(vizinho(meu()?.navio, passo));
+    const ficha = criarVitrine({ mudar: trocar, armar: (arma) => acoes.armar(meu().navio, arma) });
+    const marcar = s.anfitriao ? null : botao('principal marcar', '', () => acoes.marcar(!meu()?.aposto));
+    const no = el('div', { class: 'tela-porto' },
+      el('div', { class: 'vista' },
+        el('div', { class: 'placa-sala' }, el('b', {}, coop ? '🤝 Coop' : '⚔️ Versus'), el('span', {}, 'Sala ', el('b', { class: 'codigo-curto' }, s.codigo))),
+        botao('ola voltar', '‹ Voltar', () => acoes.sairDaSala()), botaoSom('redondo som')),
+      el('div', { class: 'quadro' }, ficha.no, lista, estado, endereco,
+        el('div', { class: 'acoes-sala' }, mandar, zarpar, marcar),
+        el('p', { class: 'suave dica' }, s.anfitriao ? 'Mandou o link? Volte para cá: o mar roda no seu aparelho' : 'Deixe o jogo aberto até zarpar'),
+        s.anfitriao && campoCodigo()));
+    arrastarTroca(no, trocar);
+    return { no, sessao: s, lista, estado, ficha, vista: '', zarpar, marcar, prontos: false };
   }
 
   let confirmar = 0; // convidado que o ✕ está esperando o segundo toque
   function sala(s) {
     const nova = montada?.sessao !== s || !montada.no.isConnected;
     if (nova) { montada = montar(s); confirmar = 0; }
-    const { no, lista, estado, navio, zarpar } = montada;
+    const { no, lista, estado, ficha, zarpar, marcar } = montada;
     lista.replaceChildren(...s.jogadores.map((j) => {
       const n = navioPorId(j.navio);
       const bola = el('i', { 'aria-hidden': 'true' });
@@ -110,15 +108,28 @@ export function criarTelasDeSala({ acoes, abrir, botao, botaoSom, atual }) {
           sala(s);
         } }, certeza ? 'Tirar?' : '✕');
       }
-      return el('li', fora ? { class: 'fora' } : {}, bola, el('b', {}, `${j.nome}${j.id === s.eu ? ' (você)' : ''}`), el('span', {}, fora ? 'saiu um instante' : `${n.icone} ${n.nome}`), tirar);
+      return el('li', fora ? { class: 'fora' } : {}, bola, el('b', {}, `${j.nome}${j.id === s.eu ? ' (você)' : ''}`), el('span', {}, fora ? 'saiu um instante' : `${n.icone} ${n.nome} ${moduloPorId(j.arma).icone}`), j.aposto && !fora && el('em', {}, '✔ Pronto'), tirar);
     }));
-    const meu = navioPorId(s.jogadores.find((j) => j.id === s.eu)?.navio ?? NAVIOS[0].id);
-    navio.textContent = `${meu.icone} ${meu.nome}`;
+    const meu = s.jogadores.find((j) => j.id === s.eu) ?? { navio: NAVIOS[0].id };
+    const vista = `${meu.navio} ${meu.arma}`;
+    if (montada.vista !== vista) { montada.vista = vista; ficha.mostrar(meu.navio, meu.arma); }
     const sozinho = s.jogadores.length < 2;
     const chefe = s.jogadores.find((j) => j.id === 1)?.nome ?? '';
     const sumido = s.jogadores.find((j) => j.pronto === false);
-    estado.textContent = sozinho ? 'Esperando seu amigo…' : s.anfitriao ? (sumido ? '' : 'Todos a bordo!') : s.parada ? `O capitão ${chefe} saiu um instante…` : `Esperando o capitão ${chefe} zarpar`;
+    // o capitão da sala não marca: o Zarpar é dele, e ele pode ir antes de todos estarem prontos
+    const outros = s.jogadores.filter((j) => j.id !== 1);
+    const marcados = outros.filter((j) => j.aposto).length;
+    const prontos = !sozinho && !sumido && marcados === outros.length;
+    if (s.anfitriao) estado.textContent = sozinho ? 'Esperando seu amigo…' : sumido ? '' : prontos ? '✅ Todos prontos! Pode zarpar' : `Prontos: ${marcados} de ${outros.length}`;
+    else estado.textContent = s.parada ? `O capitão ${chefe} saiu um instante…` : `Esperando o capitão ${chefe} zarpar`;
+    if (s.anfitriao && prontos && !montada.prontos) acoes.todosProntos();
+    montada.prontos = prontos;
+    if (marcar) {
+      marcar.textContent = meu.aposto ? '✔ Pronto!' : 'Estou pronto';
+      marcar.setAttribute('aria-pressed', String(!!meu.aposto));
+    }
     if (zarpar) {
+      zarpar.classList.toggle('chama', prontos);
       zarpar.disabled = sozinho || !!sumido;
       zarpar.textContent = sumido ? `Esperando ${sumido.nome} voltar` : '⚓ Zarpar!';
     }

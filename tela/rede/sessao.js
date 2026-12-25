@@ -1,5 +1,5 @@
 // A sala e a partida em rede. O anfitrião roda a simulação; o convidado manda o direcional e desenha os retratos.
-import { NAVIOS, navioPorId } from '../../nucleo/dados/navios.js';
+import { NAVIOS, armaValida, navioPorId } from '../../nucleo/dados/navios.js';
 import { abandonar } from '../../nucleo/duelo.js';
 import { comNavio } from '../../nucleo/frota.js';
 import { limitar } from '../../nucleo/geometria.js';
@@ -27,6 +27,7 @@ const RELOGIO = {
 
 const limparNome = (nome) => (typeof nome === 'string' ? nome.replace(/\p{C}/gu, '').trim().slice(0, 20) : '') || 'Pirata';
 const navioValido = (id) => (navioPorId(id) ? id : NAVIOS[0].id);
+const armado = (navio, arma) => { const id = navioValido(navio); return { navio: id, arma: armaValida(navioPorId(id), arma) }; };
 const eixo = (v) => (Number.isFinite(v) ? limitar(v, -1, 1) : 0);
 const sortearChave = () => [...crypto.getRandomValues(new Uint32Array(3))].map((n) => n.toString(36)).join('');
 const erro = (motivo) => Object.assign(new Error(motivo), { motivo });
@@ -43,7 +44,7 @@ function bater(relogio, fazer) {
   }, 1000);
 }
 
-export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transporte = peerjs, relogio = RELOGIO }) {
+export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, transporte = peerjs, relogio = RELOGIO }) {
   const sala = await transporte.abrirSala();
   const convidados = new Map(); // id -> { ligacao, ... }
   const guardadas = new Map(); // chave -> { id, ate }: navios de quem caiu
@@ -57,7 +58,7 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
 
   const sessao = {
     codigo: sala.codigo, modo: modo === 'coop' ? 'coop' : 'versus', chave: '', anfitriao: true, eu: 1, fase: 'sala', parada: '', mundo: null,
-    jogadores: [{ id: 1, nome: limparNome(nome), navio: navioValido(navio), pronto: true }],
+    jogadores: [{ id: 1, nome: limparNome(nome), ...armado(navio, arma), pronto: true, aposto: false }], // pronto: está com o jogo aberto; aposto: marcou que pode zarpar,
   };
 
   const mudou = () => ao.mudou?.(sessao);
@@ -154,7 +155,7 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
     const { mundo } = sessao;
     const dele = sessao.jogadores.find((o) => o.id === id);
     const j = navioNoMar(id);
-    if (['navio', 'ausente', 'trocar'].includes(m.t) && ++c.pedidos > PEDIDOS) return;
+    if (['navio', 'aposto', 'ausente', 'trocar'].includes(m.t) && ++c.pedidos > PEDIDOS) return;
     switch (m.t) {
       case 'e':
         if (!j || !Number.isInteger(m.n)) return;
@@ -162,9 +163,17 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
         c.entrada = m.n;
         c.entradaEm = s;
         return;
-      case 'navio':
-        if (sessao.fase !== 'sala' || !navioPorId(m.navio) || dele.navio === m.navio) return;
-        dele.navio = m.navio;
+      case 'navio': {
+        if (sessao.fase !== 'sala' || !navioPorId(m.navio)) return;
+        const novo = armado(m.navio, m.arma);
+        if (dele.navio === novo.navio && dele.arma === novo.arma) return;
+        Object.assign(dele, novo);
+        contarSala();
+        return;
+      }
+      case 'aposto':
+        if (sessao.fase !== 'sala' || dele.aposto === !!m.sim) return;
+        dele.aposto = !!m.sim;
         contarSala();
         return;
       case 'escolher': {
@@ -222,7 +231,7 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
       id = 1;
       while (sessao.jogadores.some((o) => o.id === id)) id++;
       convidados.set(id, { ligacao, chave: sortearChave(), pedidos: 0, visto: relogio.agora(), ausente: false, emissor: null, eventos: [] });
-      sessao.jogadores.push({ id, nome: limparNome(m.nome), navio: navioValido(m.navio), pronto: true });
+      sessao.jogadores.push({ id, nome: limparNome(m.nome), ...armado(m.navio, m.arma), pronto: true, aposto: false });
       sessao.jogadores.sort((a, b) => a.id - b.id);
       contarSala();
     });
@@ -245,15 +254,15 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
   });
 
   return Object.assign(sessao, {
-    escolherNavio(id) {
+    escolherNavio(id, arma) {
       if (sessao.fase !== 'sala' || !navioPorId(id)) return;
-      sessao.jogadores[0].navio = id;
+      Object.assign(sessao.jogadores[0], armado(id, arma));
       contarSala();
     },
     comecar() {
       if (encerrada || sessao.fase !== 'sala' || sessao.jogadores.length < 2 || sessao.jogadores.some((o) => !o.pronto)) return false;
       const semente = crypto.getRandomValues(new Uint32Array(1))[0];
-      const lista = sessao.jogadores.map(({ id, nome, navio }) => ({ id, nome, navio }));
+      const lista = sessao.jogadores.map(({ id, nome, navio, arma }) => ({ id, nome, navio, arma }));
       sessao.mundo = criarMundo({ semente, eu: 1, duelo: lista, modo: sessao.modo });
       largada = { semente, lista, modo: sessao.modo, ilhas: sessao.mundo.ilhas };
       guardadas.clear();
@@ -305,6 +314,7 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
       for (const chave of [...guardadas.keys()]) desistir(chave);
       sessao.fase = 'sala';
       sessao.mundo = null;
+      for (const o of sessao.jogadores) o.aposto = false;
       for (const c of convidados.values()) { c.emissor = null; c.eventos = []; }
       contarSala();
     },
@@ -321,7 +331,7 @@ export async function criarSala({ nome, navio, modo = 'versus', ao = {}, transpo
   });
 }
 
-export async function entrarSala({ codigo, nome, navio, chave = '', ao = {}, transporte = peerjs, relogio = RELOGIO }) {
+export async function entrarSala({ codigo, nome, navio, arma, chave = '', ao = {}, transporte = peerjs, relogio = RELOGIO }) {
   const ligacao = await transporte.entrarNaSala(codigo);
   let convidado = null;
   let encerrada = false;
@@ -370,7 +380,7 @@ export async function entrarSala({ codigo, nome, navio, chave = '', ao = {}, tra
         sessao.eu = m.eu;
         sessao.modo = m.modo === 'coop' ? 'coop' : 'versus';
         if (typeof m.chave === 'string') sessao.chave = m.chave.slice(0, 40);
-        sessao.jogadores = m.jogadores.slice(0, VAGAS).map((o) => ({ id: o?.id | 0, nome: limparNome(o?.nome), navio: navioValido(o?.navio), pronto: !!o?.pronto }));
+        sessao.jogadores = m.jogadores.slice(0, VAGAS).map((o) => ({ id: o?.id | 0, nome: limparNome(o?.nome), ...armado(o?.navio, o?.arma), pronto: !!o?.pronto, aposto: !!o?.aposto }));
         sessao.parada = m.parada === 'anfitriao-ausente' ? m.parada : '';
         if (m.fase === 'sala') voltarASala();
         if (entrou) { const ok = entrou; entrou = null; ok(sessao); } else mudou();
@@ -379,7 +389,7 @@ export async function entrarSala({ codigo, nome, navio, chave = '', ao = {}, tra
       case 'comecar': {
         const lista = Array.isArray(m.lista) ? m.lista.slice(0, VAGAS) : [];
         if (entrou || !Number.isFinite(m.semente) || !lista.some((o) => o?.id === m.eu) || !lista.every((o) => navioPorId(o?.navio))) return;
-        const mundo = criarMundo({ semente: m.semente, eu: m.eu, modo: m.modo === 'coop' ? 'coop' : 'versus', duelo: lista.map((o) => ({ id: o.id | 0, nome: limparNome(o.nome), navio: o.navio })) });
+        const mundo = criarMundo({ semente: m.semente, eu: m.eu, modo: m.modo === 'coop' ? 'coop' : 'versus', duelo: lista.map((o) => ({ id: o.id | 0, nome: limparNome(o.nome), navio: o.navio, arma: o.arma })) });
         // o mapa vai junto: conta de navegador para navegador pode diferir na última casa
         if (ilhasValidas(m.ilhas)) mundo.ilhas.splice(0, mundo.ilhas.length, ...m.ilhas.map(({ x, z, raio, forma }) => ({ x, z, raio, forma })));
         sessao.eu = m.eu;
@@ -407,9 +417,13 @@ export async function entrarSala({ codigo, nome, navio, chave = '', ao = {}, tra
   });
 
   Object.assign(sessao, {
-    escolherNavio(id) {
+    escolherNavio(id, arma) {
       if (sessao.fase !== 'sala' || !navioPorId(id)) return;
-      ligacao.enviar({ t: 'navio', navio: id });
+      ligacao.enviar({ t: 'navio', navio: id, arma });
+    },
+    // só um sinal para o anfitrião: não impede nem começa a partida
+    marcar(sim) {
+      if (sessao.fase === 'sala') ligacao.enviar({ t: 'aposto', sim: !!sim });
     },
     comecar: () => false,
     passo(entrada, dt) {
@@ -466,6 +480,6 @@ export async function entrarSala({ codigo, nome, navio, chave = '', ao = {}, tra
       try { ouvir(m); } catch (e) { console.warn('rede:', e); }
     });
     ligacao.aoCair(() => cair('sumiu'));
-    ligacao.enviar({ t: 'oi', nome: limparNome(nome), navio: navioValido(navio), chave });
+    ligacao.enviar({ t: 'oi', nome: limparNome(nome), ...armado(navio, arma), chave });
   });
 }

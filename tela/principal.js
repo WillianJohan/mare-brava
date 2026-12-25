@@ -40,8 +40,10 @@ const cartas = []; // a leva que já está na tela (ou já escolhida)
 let acabou = 0; // quando o duelo terminou
 let fora = 0; // há quanto tempo estou eliminado
 
+// cada navio lembra a arma com que a pessoa gosta de zarpar
+const armaDe = (navio) => ler('armas', {})[navio];
 function trocarMundo(navio) {
-  mundo = criarMundo({ navio });
+  mundo = criarMundo({ navio, arma: armaDe(navio) });
   globalThis.partida = mundo; // para testes e para espiar no console
   for (const p of partes) p.recomecar(mundo);
 }
@@ -50,7 +52,7 @@ function abrirPorto(navio = ler('navio', 'andorinha')) {
   trocarMundo(navio);
   palco.modoPorto(true);
   som.musica('porto');
-  tela.porto({ nome, navio, recordes: ler(chaveRecorde(), {}), modo: ler('modo', 'solo') });
+  tela.porto({ nome, navio, armaDe, recordes: ler(chaveRecorde(), {}), modo: ler('modo', 'solo') });
 }
 function continuar() {
   tela.fechar();
@@ -61,6 +63,11 @@ function continuar() {
 const tela = criarInterface({
   // o porto mostra o navio escolhido na própria cena 3D
   verNavio(id) { guardar('navio', id); trocarMundo(id); },
+  armar(id, arma) {
+    guardar('armas', { ...ler('armas', {}), [id]: arma });
+    trocarMundo(id);
+    if (sessao) sessao.escolherNavio(id, arma);
+  },
   jogar(id) {
     som.acordar();
     guardar('navio', id);
@@ -84,7 +91,9 @@ const tela = criarInterface({
   escolherModo(m) { guardar('modo', m); },
   duelar(m) { modoSala = m; som.acordar(); if (nome) conectar(''); else tela.batismo(''); },
   entrarPorCodigo(codigo) { conectar(codigo); },
-  navioNaSala(id) { guardar('navio', id); trocarMundo(id); sessao.escolherNavio(id); },
+  navioNaSala(id) { guardar('navio', id); trocarMundo(id); sessao.escolherNavio(id, armaDe(id)); },
+  marcar(sim) { som.acordar(); sessao.marcar(sim); },
+  todosProntos() { som.tocar({ tipo: 'voltou' }, mundo); navigator.vibrate?.(120); },
   revanche() { sessao.novaPartida(); },
   sairDaSala,
   naTela: (x, y, z, saida) => palco.naTela(x, y, z, saida),
@@ -158,9 +167,10 @@ async function conectar(codigo, volta = false) {
     const { criarSala, entrarSala } = await import('./rede/sessao.js');
     if (minha !== vez) return;
     const navio = ler('navio', 'andorinha');
+    const arma = armaDe(navio);
     const chave = passe?.codigo === codigo ? passe.chave : undefined;
-    const nova = await (codigo ? insistir(() => entrarSala({ codigo, nome, navio, chave, ao }), codigo, () => minha === vez, volta)
-      : criarSala({ nome, navio, ao, modo: modoSala }));
+    const nova = await (codigo ? insistir(() => entrarSala({ codigo, nome, navio, arma, chave, ao }), codigo, () => minha === vez, volta)
+      : criarSala({ nome, navio, arma, ao, modo: modoSala }));
     if (!nova) return;
     if (minha !== vez) nova.sair();
     else mudouSala(nova);

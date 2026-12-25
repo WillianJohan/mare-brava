@@ -1,6 +1,8 @@
 // Modelos de navio. Navio novo é um item aqui (e um casco em tela/cena/navio.js, se quiser forma própria).
 // Encaixe: tipo define que módulo cabe; angulo é para onde ele aponta em relação à proa; x/z é a posição no convés
 // em fração do meio-comprimento e da meia-largura. `ambos` atira para o bordo que tiver alvo.
+import { MODULOS, moduloPorId } from './modulos.js';
+
 const PI = Math.PI;
 const proa = (id = 'proa', z = 0) => ({ id, tipo: 'proa', x: 0.78, z, angulo: 0 });
 const popa = (id = 'popa') => ({ id, tipo: 'popa', x: -0.8, z: 0, angulo: PI });
@@ -27,6 +29,15 @@ export const NAVIOS = [
     estagios: [[proa('proa', -0.4), proa('proa2', 0.4), popa()], [ambos()], [mastro()]] },
 ];
 export const navioPorId = (id) => NAVIOS.find((n) => n.id === id);
+// a arma de largada: a do navio (`inicial`) ou outra que caiba num encaixe aberto desde o começo, menos as de `apoio`
+export const armasDe = (navio) => MODULOS.filter((m) => !m.apoio && navio.estagios[0].some((e) => e.tipo === m.encaixe));
+export const armaValida = (navio, arma) => (armasDe(navio).some((m) => m.id === arma) ? arma : navio.inicial[1]);
+// em que encaixe ela vai: o de costume, se servir
+export function vagaDaArma(navio, arma) {
+  const { encaixe } = moduloPorId(arma);
+  const cabem = navio.estagios[0].filter((e) => e.tipo === encaixe);
+  return (cabem.find((e) => e.id === navio.inicial[0]) ?? cabem[0]).id;
+}
 // cada estágio aumenta o casco e a vida
 export const ESCALA_ESTAGIO = [1, 1.2, 1.42];
 export const VIDA_ESTAGIO = [1, 1.35, 1.8];

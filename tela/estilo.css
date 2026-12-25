@@ -177,6 +177,14 @@ body.porto canvas#jogo { height: min(100vw, calc(var(--alto) + 14px)); }
 .pontos i { width: 8px; height: 8px; border-radius: 50%; background: #3a221338; }
 .pontos i.atual { background: var(--tinta); }
 .texto-navio { font-size: 13.5px; font-weight: 600; min-height: 2.7em; display: grid; place-content: center; }
+.arma-inicial { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 54px; padding: 4px 10px 4px 5px; text-align: left; border-radius: 14px; background: #fffaf0; box-shadow: 0 3px 0 var(--tinta); }
+.arma-inicial .figura { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 23px; background: var(--cor); border: 2.5px solid var(--tinta); border-radius: 12px; }
+.arma-inicial .corpo { flex: 1; gap: 0; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.arma-inicial .corpo b { font-size: 14px; }
+.arma-inicial em { flex: none; white-space: nowrap; font-style: normal; font-size: 13px; font-weight: 900; color: #1d6f8c; }
+.arsenal { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 7px; }
+.arsenal button { width: 44px; height: 44px; padding: 0; font-size: 23px; line-height: 1; background: var(--cor); border: 2.5px solid var(--tinta); border-radius: 13px; }
+.arsenal button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--papel), 0 0 0 6px var(--tinta); }
 .detalhes { display: flex; align-items: center; gap: 14px; }
 .barrinhas { flex: 1; display: grid; gap: 7px; text-align: left; font-size: 12.5px; font-weight: 800; }
 .barrinhas > div { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 6px; }
@@ -375,10 +383,21 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
 .capitaes b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .capitaes span { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .capitaes i, .placar-final i { flex: none; display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--tinta); }
-.sala .seletor b { display: block; font-size: 18px; }
-.sala .seletor small { font-size: 11px; }
-.sala .seletor .redondo { width: 44px; height: 44px; font-size: 30px; padding-bottom: 5px; }
 .espera { font-weight: 900; }
+/* a sala com o navio à mostra: mesmo desenho do porto, com a tripulação e o convite embaixo */
+.na-sala .quadro { justify-content: safe center; gap: 8px; }
+.na-sala .ficha-navio { margin: 0 auto; }
+.na-sala .capitaes, .acoes-sala { width: 100%; max-width: 420px; align-self: center; }
+.placa-sala { position: absolute; left: 50%; translate: -50% 0; top: calc(var(--safe-t) + 10px); display: grid; padding: 4px 14px; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.25; background: var(--papel); border: 2.5px solid var(--tinta); border-radius: 14px; white-space: nowrap; }
+.codigo-curto { letter-spacing: 1.5px; user-select: text; -webkit-user-select: text; }
+.ola.voltar { min-height: 40px; top: calc(var(--safe-t) + 12px); }
+.acoes-sala { position: sticky; z-index: 1; bottom: calc(var(--safe-b) + 8px); display: flex; gap: 10px; padding-bottom: 5px; }
+.acoes-sala button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 6px 8px; font-size: 17px; line-height: 1.1; }
+.capitaes em { font-style: normal; font-size: 12px; font-weight: 900; color: #1c7a3a; white-space: nowrap; }
+.marcar[aria-pressed="true"] { background: #6fcf6a; }
+.chama:not(:disabled) { animation: chamar .7s ease-in-out infinite alternate; }
+.na-sala .dica { font-size: 12.5px; }
+.na-sala .tenho-codigo { align-self: center; }
 .sala .dica { font-size: 12.5px; }
 .sala .principal:disabled { font-size: 18px; }
 .rodape { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 10px; padding-bottom: 5px; }
@@ -437,13 +456,13 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
   .no-duelo .carga { max-width: 270px; }
 }
 @media (orientation: portrait) and (max-height: 700px) {
-  body.porto { --alto: clamp(160px, calc(100dvh - 504px - var(--safe-b)), 100vw); }
+  body.porto { --alto: clamp(160px, calc(100dvh - 520px - var(--safe-b)), 100vw); }
   .sala { gap: 7px; padding-block: 14px; }
   .sala .brasao { display: none; }
   .codigo { font-size: 32px; }
 }
 @media (orientation: portrait) and (min-height: 701px) {
-  body.porto { --alto: clamp(190px, calc(100dvh - 516px - var(--safe-b)), 100vw); }
+  body.porto { --alto: clamp(190px, calc(100dvh - 536px - var(--safe-b)), 100vw); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .quadro .dica-modo { display: none; }

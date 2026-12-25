@@ -2,6 +2,7 @@
 // nucleo/armas.js, não precisa de mais nada nas regras.
 // base: dano, recarga (s), alcance, quantidade, arco (abertura total da mira, rad), velocidade do projétil,
 //       perfura (quantos atravessa além do primeiro), area (raio da explosão/zona), duracao (s), empurrao
+// apoio: quase não fere; não serve de arma de largada
 // niveis: o que muda do nível 2 ao 5. Números multiplicam a base; `mais` soma.
 const G = Math.PI / 180;
 export const MODULOS = [
@@ -42,7 +43,7 @@ export const MODULOS = [
     base: { dano: 42, recarga: 2.2, quantidade: 1, area: 4.4, duracao: 9, empurrao: 6 },
     niveis: [{ dano: 1.3 }, { recarga: 0.8 }, { area: 1.25, dano: 1.2 }, { mais: { quantidade: 1 } }],
     evolucao: { passivo: 'polvora', nome: 'Paiol Flutuante', texto: 'Cada explosão espalha barrizinhos.', muda: { dano: 1.5, area: 1.25, filhos: 3 } } },
-  { id: 'oleo', nome: 'Mancha de óleo', icone: '🦑', encaixe: 'popa', forma: 'largar', zona: 'oleo', texto: 'Deixa todo mundo lento. Com fogo, vira incêndio.',
+  { id: 'oleo', nome: 'Mancha de óleo', icone: '🦑', encaixe: 'popa', apoio: true, forma: 'largar', zona: 'oleo', texto: 'Deixa todo mundo lento. Com fogo, vira incêndio.',
     base: { dano: 2, recarga: 1.5, quantidade: 1, area: 3.4, duracao: 6, lentidao: 0.45 },
     niveis: [{ area: 1.2 }, { duracao: 1.3 }, { dano: 2, area: 1.15 }, { recarga: 0.75, lentidao: 1.25 }] },
   { id: 'minas', nome: 'Minas caseiras', icone: '🧨', encaixe: 'popa', forma: 'largar', zona: 'mina', texto: 'Boiam armadas um bom tempo, esperando alguém encostar.',
