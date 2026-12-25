@@ -3,6 +3,7 @@ import { CONFIG } from '../../nucleo/config.js';
 import { foco } from './foco.js';
 import { THREE, ONDAS } from './base.js';
 import { ceu } from './clima.js';
+import { hora } from './hora.js';
 
 const PASSO = 1.5;
 const MIOLO = 36; // passos iguais de cada lado; depois a malha abre até a neblina
@@ -116,11 +117,14 @@ const FRAGMENTO = /* glsl */`
   ${ONDAS_GLSL}
   uniform sampler2D uRuido;
   uniform vec3 uFundo, uMeio, uClaro, uRaso, uEspuma, uPerigoCor, uAbismo;
+  uniform vec3 uFundao, uSombra, uBrilho;
+  uniform float uNoite;
   uniform vec3 uIlhas[${ILHAS_PERTO}];
   uniform vec4 uCasco;    // x, z, rumo, velocidade 0..1
   uniform vec2 uCascoTam; // comprimento, largura
   uniform float uRaio, uPerigo, uFaixa;
   uniform float uChuva, uTormenta, uClarao;
+  uniform vec3 uAreia;
   varying vec2 vP;
   varying float vAmp;
   #include <fog_pars_fragment>
@@ -129,6 +133,9 @@ const FRAGMENTO = /* glsl */`
     float f = fwidth(v) * 0.75 + 0.0005;
     return smoothstep(limite - f, limite + f, v);
   }
+
+  // corte sem derivada, para distâncias em metros: bem mais barato
+  float liso(float limite, float v) { return clamp((v - limite) * 6.0 + 0.5, 0.0, 1.0); }
 
   void main() {
     vec2 p = vP;
@@ -146,23 +153,31 @@ const FRAGMENTO = /* glsl */`
     vec4 largo = texture2D(uRuido, p / 150.0 + vec2(-uT * 0.0025, uT * 0.0018));
     vec2 q = p + (torce.rg - 0.5) * 7.0 + (texture2D(uRuido, p / 14.0 - uT * 0.012).rg - 0.5) * 2.6;
 
-    // três faixas de cor: o relevo da onda desenha as bordas
+    // do azul-fundo ao turquesa: o relevo da onda desenha as bordas das faixas
     float tom = largo.r * 1.1 + h * 0.34 + (torce.g - 0.5) * 0.55 + g.y * 0.5;
-    vec3 cor = mix(uFundo, uMeio, corte(0.43, tom));
-    cor = mix(cor, uClaro, corte(0.77, tom));
+    vec3 cor = mix(uFundao, uFundo, clamp((largo.g + (torce.r - 0.5) * 0.25 - 0.2) * 3.8, 0.0, 1.0));
+    cor = mix(cor, uMeio, clamp((tom - 0.41) * 12.0, 0.0, 1.0));
+    cor = mix(cor, uClaro, clamp((tom - 0.75) * 16.0, 0.0, 1.0));
 
-    // rede de luz: duas camadas de células deslizando
+    // a encosta virada para o sol acende, a de trás esfria, e a crista deixa a luz passar
+    float encosta = dot(g, vec2(-0.77, 0.64));
+    cor = mix(cor, uSombra, clamp(-encosta * 3.0, 0.0, 0.42));
+    cor = mix(cor, uClaro * 1.12, clamp(encosta * 2.6, 0.0, 0.38));
+    float cume = clamp((h + (torce.r - 0.5) * 0.3 - 0.22) * 2.3, 0.0, 1.0);
+    cor = mix(cor, mix(uClaro, uRaso, 0.55), cume * 0.42);
+
+    // cáusticas suaves: duas redes de luz deslizando
     float c1 = texture2D(uRuido, q / 34.0 + vec2(uT * 0.014, uT * 0.006)).b;
     float c2 = texture2D(uRuido, q.yx / 21.0 - vec2(uT * 0.011, uT * 0.017)).b;
-    float linha = 1.0 - corte(0.015 + torce.g * 0.1, c1);
+    float linha = clamp(1.0 - c1 / (0.09 + torce.g * 0.14), 0.0, 1.0);
     float falha = corte(0.53, largo.g + (torce.r - 0.5) * 0.9);
-    cor = mix(cor, mix(cor, uRaso, 0.68), linha * (0.12 + 0.88 * falha));
-    cor = mix(cor, mix(cor, uClaro, 0.45), (1.0 - corte(0.045, c2)) * (1.0 - falha) * corte(0.42, torce.g));
+    cor = mix(cor, mix(cor, uRaso, 0.62), linha * (0.1 + 0.62 * falha));
+    cor = mix(cor, mix(cor, uClaro, 0.4), (1.0 - corte(0.045, c2)) * (1.0 - falha) * corte(0.42, torce.g));
 
     // espuma recortada nas cristas
     vec4 fino = texture2D(uRuido, vec2(q.x / 13.0, q.y / 8.0) + vec2(uT * 0.025, 0.0));
     float crista = h * 0.55 + torce.r * 0.55 + fino.r * 0.5 - 0.2;
-    cor = mix(cor, mix(cor, uRaso, 0.7), corte(0.82, crista));
+    cor = mix(cor, mix(cor, uRaso, 0.6), corte(0.82, crista));
     cor = mix(cor, uEspuma, corte(0.885, crista) * corte(0.1, fino.b + fino.r * 0.1));
 
     // mar revolto: vagalhões escuros e carneirinhos correndo (só pintura)
@@ -174,31 +189,41 @@ const FRAGMENTO = /* glsl */`
     }
 
     // sombra de nuvem
-    float nuvem = smoothstep(0.62, 0.66, texture2D(uRuido, p / 190.0 + vec2(uT * 0.006, uT * 0.002)).g + (torce.r - 0.5) * 0.08);
-    cor *= 1.0 - nuvem * vec3(0.26, 0.17, 0.09);
+    float nuvem = smoothstep(0.57, 0.68, texture2D(uRuido, p / 170.0 + vec2(uT * 0.009, uT * 0.003)).g + (torce.r - 0.5) * 0.1);
+    cor *= 1.0 - nuvem * vec3(0.27, 0.18, 0.08) * (1.0 - uNoite * 0.6);
 
     // tempo fechado: água cinzenta e escura, antes das cores de perigo
     float cinza = dot(cor, vec3(0.3, 0.55, 0.15));
     cor = mix(cor, mix(cor, vec3(cinza), 0.35) * vec3(0.72, 0.78, 0.9), uChuva);
     cor = mix(cor, mix(cor, vec3(cinza), 0.3) * vec3(0.36, 0.41, 0.66), uTormenta);
 
-    // ilhas: água rasa, anel de espuma que encosta na areia e marola que sai
+    // ilhas: banco de areia turquesa, luz dançando no raso, espuma que encosta na praia e marolas que se desfazem
     float serrilha = (torce.r - 0.5) * 1.8 + (texture2D(uRuido, p / 11.0 + uT * 0.02).g - 0.5) * 1.2;
+    float bolhas = fino.a;
     for (int i = 0; i < ${ILHAS_PERTO}; i++) {
       float d = length(p - uIlhas[i].xy) - uIlhas[i].z;
-      if (d > 7.0) continue;
+      if (d > 8.0) continue;
       float ds = d + serrilha;
-      cor = mix(cor, mix(uRaso, uClaro, 0.45), 1.0 - corte(3.4, ds));
-      cor = mix(cor, uRaso, 1.0 - corte(1.8, ds));
+      cor = mix(cor, uClaro, clamp((8.0 - ds) * 0.2, 0.0, 0.8));
       float onda = fract(d * 0.27 - uT * 0.32 + torce.g * 0.5);
-      float marola = corte(0.8, onda) * (1.0 - smoothstep(1.2, 4.2, d)) * corte(0.4, torce.r + 0.1);
-      float borda = 1.0 - corte(0.65 + 0.25 * sin(uT * 1.6 + torce.r * 9.0), ds);
-      cor = mix(cor, uEspuma, max(borda, marola));
+      float longe = clamp((d - 0.8) * 0.23, 0.0, 1.0);
+      float marola = liso(0.8 + 0.08 * longe, onda) * (1.0 - longe) * liso(0.2 + longe * 0.55, bolhas + torce.r * 0.3);
+      if (ds < 5.0) {
+        cor = mix(cor, mix(uRaso, uClaro, 0.5), 1.0 - liso(3.6, ds));
+        cor = mix(cor, uRaso, 1.0 - liso(2.0, ds));
+        cor = mix(cor, mix(uRaso, uAreia, 0.55), 1.0 - liso(0.95, ds));
+        cor = mix(cor, uEspuma, clamp(1.0 - c2 * 10.0, 0.0, 1.0) * clamp((4.6 - ds) * 0.3, 0.0, 0.55));
+        float borda = 1.0 - liso(0.55 + 0.25 * sin(uT * 1.6 + torce.r * 9.0), ds);
+        float rendado = (1.0 - liso(1.4, ds)) * liso(0.62, bolhas);
+        marola = max(marola, max(borda, rendado));
+      }
+      cor = mix(cor, uEspuma, marola);
     }
 
-    // espuma em volta do casco
+    // espuma em volta do casco, e à noite o clarão quente das lanternas
     vec2 rel = p - uCasco.xy;
-    if (dot(rel, rel) < 140.0) {
+    float r2 = dot(rel, rel);
+    if (r2 < 140.0) {
       vec2 frente = vec2(cos(uCasco.z), sin(uCasco.z));
       vec2 l = vec2(dot(rel, frente), dot(rel, vec2(-frente.y, frente.x)));
       vec2 meio = uCascoTam * vec2(0.5, 0.52);
@@ -207,6 +232,27 @@ const FRAGMENTO = /* glsl */`
       float ds = d + serrilha * 0.55;
       cor = mix(cor, mix(cor, uRaso, 0.7), 1.0 - corte(0.6 + proa * 0.6, ds));
       cor = mix(cor, uEspuma, 1.0 - corte(0.12 + proa * 0.55, ds));
+      cor = mix(cor, uEspuma, (1.0 - liso(0.5 + proa, ds)) * liso(0.55, bolhas));
+    }
+    float lua = 0.0;
+    if (uNoite > 0.0) {
+      cor += vec3(0.24, 0.12, 0.0) * uNoite * exp(-r2 / (uCascoTam.x * uCascoTam.x * 1.3)) * (0.9 + 0.1 * sin(uT * 7.0 + p.x));
+      // o caminho da lua: um rastro prateado que treme acima do navio, à esquerda
+      vec2 lr = rel - vec2(-10.0, -15.0);
+      lua = uNoite * max(0.0, 1.0 - lr.x * lr.x / 60.0 - lr.y * lr.y / 600.0);
+      cor = mix(cor, uBrilho, lua * (0.07 + 0.32 * liso(0.72, fract(p.y * 0.55 + torce.r * 3.0 + uT * 0.25)) * liso(0.52, fino.r)));
+    }
+
+    // lantejoulas: acendem só nas encostas que o balanço vira para o sol
+    float claridade = (1.0 - nuvem) * (1.0 - uChuva);
+    float virada = max(clamp((encosta - 0.03) * 9.0, 0.0, 1.0) * clamp((largo.r - 0.34) * 3.6, 0.0, 1.0), lua);
+    if (virada * claridade > 0.15) {
+      vec2 pl = q * 1.35;
+      vec2 cl = floor(pl);
+      vec2 s2 = fract(sin(vec2(dot(cl, vec2(127.1, 311.7)), dot(cl, vec2(269.5, 183.3)))) * 43758.5453);
+      float acende = smoothstep(0.55, 1.0, sin(uT * (3.0 + s2.x * 3.0) + s2.y * 40.0)) * step(0.62, s2.x);
+      vec2 e = abs(fract(pl) - 0.5);
+      cor = mix(cor, uBrilho, clamp((0.34 * acende - e.x - e.y) * 12.0, 0.0, 1.0) * virada * claridade);
     }
 
     // pingos de chuva: anéis que abrem e somem
@@ -225,11 +271,11 @@ const FRAGMENTO = /* glsl */`
     // brilhos em estrela
     vec2 celula = floor(p / 5.0);
     vec3 s = fract(sin(vec3(dot(celula, vec2(127.1, 311.7)), dot(celula, vec2(269.5, 183.3)), dot(celula, vec2(113.5, 271.9)))) * 43758.5453);
-    float pisca = pow(max(0.0, sin(uT * (1.4 + s.z * 1.6) + s.z * 40.0)), 10.0) * step(0.45, fract(s.x * 7.0)) * (1.0 - nuvem) * (1.0 - uChuva);
+    float pisca = pow(max(0.0, sin(uT * (1.4 + s.z * 1.6) + s.z * 40.0)), 10.0) * step(0.45, fract(s.x * 7.0)) * claridade;
     if (pisca > 0.02) {
       vec2 e = abs(p - (celula + 0.2 + 0.6 * s.xy) * 5.0);
       float estrela = sqrt(e.x) + sqrt(e.y);
-      cor = mix(cor, vec3(1.0), 1.0 - corte(sqrt(pisca * 0.8), estrela));
+      cor = mix(cor, uBrilho, 1.0 - corte(sqrt(pisca * 0.8), estrela));
     }
 
     // perto das minas a água apodrece; no raio, a linha da morte
@@ -282,16 +328,21 @@ const FRAGMENTO_ESTEIRA = /* glsl */`
     float lado = abs(vD.x);
     float idade = vD.y;
     vec4 r = texture2D(uRuido, vP / 9.0 + vec2(uT * 0.03, 0.0));
+    vec4 fino = texture2D(uRuido, vP / 4.3 - vec2(0.0, uT * 0.05));
     float m = lado * vD.w; // metros a partir do meio
-    // braços do V: finos na borda, se desfazendo
-    float grossura = 0.95 * (1.0 - idade) + 0.15;
+    // braços do V: crista cheia junto do casco, que vai se quebrando em bolhas
+    float grossura = min(0.85 * (1.0 - idade) + 0.18, vD.w * 0.36);
     float borda = vD.w * 0.96 - m + (r.r - 0.5) * 1.1;
-    float braco = step(0.0, borda) * step(borda, grossura) * step(idade * 0.75, r.g + 0.12);
-    // miolo revolto atrás da popa
-    float miolo = step(m + (r.g - 0.5) * 2.2, 0.75 * (1.0 - idade * 0.6)) * step(idade * 1.5 + r.a * 0.25, r.r + 0.3);
-    float claro = step(lado, 0.8) * (1.0 - idade) * 0.2;
-    float branco = max(braco, miolo);
-    float alfa = max(branco * (1.0 - idade * idade) * 0.92, claro) * vD.z;
+    float braco = step(0.0, borda) * step(borda, grossura) * step(idade * 1.15, r.g * 0.6 + fino.a * 0.6);
+    // uma segunda marola, mais fina, por dentro
+    float dentro = borda - grossura - 0.9 - idade * 1.3;
+    float marola = step(0.0, dentro) * step(dentro, 0.3 * (1.0 - idade)) * step(idade * 1.3 + 0.15, fino.r + r.g * 0.4);
+    // riscos curvos entre os braços e o miolo revolto atrás da popa
+    float risco = step(0.86, fract(idade * 13.0 + lado * 1.5 - uT * 0.2)) * step(lado, 0.85) * step(idade * 1.6 + 0.2, r.r);
+    float miolo = step(m + (fino.g - 0.5) * 1.6, 0.42 * (1.0 - idade * 0.5)) * step(idade * 1.6 + fino.a * 0.7, r.r + 0.45);
+    float claro = step(lado, 0.82) * (1.0 - idade) * (0.3 - lado * 0.12);
+    float branco = max(max(braco, miolo), max(marola, risco) * 0.75);
+    float alfa = max(branco * (1.0 - idade * idade) * 0.94, claro) * vD.z;
     if (alfa < 0.02) discard;
     gl_FragColor = vec4(mix(uRaso, uEspuma, branco), alfa);
     #include <colorspace_fragment>
@@ -309,7 +360,8 @@ export function criarMar(palco) {
   const ruido = { value: texturaRuido() };
   const u = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...ondas, uRuido: ruido,
-    uFundo: cor('#0c72c4'), uMeio: cor('#0f9bd0'), uClaro: cor('#1fc2cf'), uRaso: cor('#7ceeda'), uEspuma: cor('#f2fffc'),
+    uFundao: cor('#000'), uFundo: cor('#000'), uMeio: cor('#000'), uClaro: cor('#000'), uRaso: cor('#000'), uEspuma: cor('#000'),
+    uSombra: cor('#000'), uBrilho: cor('#000'), uAreia: cor('#e9d58e'), uNoite: { value: 0 },
     uPerigoCor: cor('#ff2e88'), uAbismo: cor('#3a1650'),
     uIlhas: { value: Array.from({ length: ILHAS_PERTO }, () => new THREE.Vector3(9999, 9999, 0)) },
     uCasco: { value: new THREE.Vector4() }, uCascoTam: { value: new THREE.Vector2(5, 2) },
@@ -407,6 +459,16 @@ export function criarMar(palco) {
       u.uChuva.value = ceu.chuva;
       u.uTormenta.value = ceu.tormenta;
       u.uClarao.value = ceu.clarao;
+      u.uFundao.value.copy(hora.abismo);
+      u.uFundo.value.copy(hora.agua);
+      u.uMeio.value.copy(hora.meio);
+      u.uClaro.value.copy(hora.claro);
+      u.uRaso.value.copy(hora.raso);
+      u.uEspuma.value.copy(hora.espuma);
+      u.uSombra.value.copy(hora.sombra);
+      u.uBrilho.value.copy(hora.brilho);
+      u.uAreia.value.set('#e9d58e').multiplyScalar(1 - 0.4 * hora.noite);
+      u.uNoite.value = hora.noite;
       u.uCasco.value.set(j.x, j.z, j.rumo, Math.min(1, Math.hypot(j.vx, j.vz) / 11));
       u.uCascoTam.value.set(j.comprimento, j.largura);
       ilhasPerto(mundo, j.x, j.z);

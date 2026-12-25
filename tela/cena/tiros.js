@@ -5,14 +5,17 @@ import { THREE, toon, peca, juntar, alturaMar } from './base.js';
 import { criarColetaveis } from './efeitos/coletaveis.js';
 import { bola, caixa, cilindro, comBorda, cone, esfera, sombrear, toro } from './efeitos/formas.js';
 import { MARCA, criarLote, criarMarcas } from './efeitos/lote.js';
+import { criarRastros } from './efeitos/rastros.js';
 import { criarZonas } from './efeitos/zonas.js';
 
 const cor = (c) => new THREE.Color(c);
 const MAGENTA = cor('#ff2e88');
 const SOMBRA = cor('#06283d');
 const RASTRO = cor('#fff0c0');
+const BRASA = cor('#ff8a1c');
 const RASTRO_INIMIGO = cor('#ff4a9c');
 const EVOLUIDO = cor('#fff08a');
+const FOGO = cor('#ffb21e');
 const PI = Math.PI;
 const BASE = 1.2; // altura de voo
 
@@ -35,9 +38,10 @@ export function criarTiros(palco) {
     peca(caixa(0.75, 0.3, 0.2), '#ff2e88', { x: 0.52, y: 0.88, rz: -0.55 }),
   ])), 0.16, '#ffeaf5', 0.26, '#7a0a45'), 120, plano());
 
-  // rastro: cone deitado que afina para trás
+  // rastro do tiro inimigo: cone deitado que afina para trás
   const cauda = cone(0.5, 1, 5).rotateZ(PI / 2).translate(-0.5, 0, 0);
-  const rastros = lote(juntar([peca(cauda, '#ffffff')]), 420, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), { ordem: 3 });
+  const rastros = lote(juntar([peca(cauda, '#ffffff')]), 300, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), { ordem: 3 });
+  const efeitos = criarRastros(cena, palco.camera);
 
   const haste = (l, r, tinta, lados = 6) => peca(cilindro(r, r, l, lados), tinta, { rz: PI / 2 });
   const ponta = (x, r, h, tinta) => peca(cone(r, h, 5), tinta, { x, rz: -PI / 2 });
@@ -87,8 +91,32 @@ export function criarTiros(palco) {
     peca(caixa(0.62, 0.12, 0.75), '#ffffff', { z: 0.38 }),
     peca(caixa(0.4, 0.1, 0.55), '#ffb347', { x: -0.14, z: 0.98, ry: -0.3 }),
   ]), 0.05, '#4a3a2a'), 48);
+  // Leme bumerangue: deitado, rodando
+  const lemes = lote(comBorda(juntar([
+    peca(toro(0.72, 0.15, 4, 12), '#c98a4b', { rx: PI / 2 }),
+    peca(bola(0.26, 1), '#ffd23f'),
+    ...[0, 1, 2, 3].map((k) => peca(caixa(2.2, 0.14, 0.14), '#e2a45c', { ry: (k * PI) / 4 })),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => peca(bola(0.16), '#fff0c0', { x: Math.cos((k * PI) / 4) * 1.14, z: Math.sin((k * PI) / 4) * 1.14 })),
+  ]), 0.08, '#4a2408'), 16);
+  const tridentes = lote(comBorda(juntar([
+    haste(2.2, 0.13, '#2fb5b9'), peca(caixa(0.2, 0.18, 1.1), '#ffe27a', { x: 1.05 }),
+    ...[-0.46, 0, 0.46].map((z) => peca(cone(0.17, z ? 0.7 : 1, 4), '#ffe27a', { x: z ? 1.45 : 1.6, z, rz: -PI / 2 })),
+    peca(bola(0.22), '#ffd23f', { x: -1.15 }),
+  ]), 0.08, '#0b3550'), 16);
+  const cocos = lote(comBorda(juntar([
+    peca(bola(0.62, 1), '#8a5a34'),
+    ...[[0.55, 0.2, 0], [0.45, 0.2, 0.34], [0.45, 0.2, -0.34]].map(([x, y, z]) => peca(bola(0.13), '#2b1608', { x, y, z })),
+  ]), 0.1, '#fff0d0'), 60);
+  const rochas = lote(comBorda(juntar([
+    peca(new THREE.DodecahedronGeometry(1, 0), '#5a2a1a'),
+    peca(bola(0.45), '#ffb21e', { x: 0.62, y: 0.35 }), peca(bola(0.36), '#ff6a12', { x: -0.3, y: 0.7, z: 0.4 }), peca(bola(0.36), '#ffe14a', { y: -0.2, z: -0.75 }),
+  ]), 0.14, '#ff8a1c'), 30, plano());
+  // tiro dos fantasmas
+  const espectros = lote(comBorda(redonda('#e9feff', bola(1, 0)), 0.4, '#35b6ff'), 140, plano());
+  // labaredas do rastro do meteoro, sem contorno
+  const brasas = lote(redonda('#ffffff', bola(1, 1)), 200, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), { alfa: true, ordem: 4 });
   const chao = criarMarcas(cena, tempo, 300, { ordem: 2, gomos: 2 });
-  const lotes = [balas, inimigas, notas, rastros, virotes, arpoes, flechas, estilhacos, jarros, granadas, ancoras, elos, aves, asas, chao];
+  const lotes = [balas, inimigas, notas, rastros, virotes, arpoes, flechas, estilhacos, jarros, granadas, ancoras, elos, aves, asas, lemes, tridentes, cocos, rochas, espectros, brasas, chao, ...efeitos.lotes];
 
   function corrente(j, x, y, z) {
     const x0 = j.x;
@@ -114,6 +142,7 @@ export function criarTiros(palco) {
     let y;
     let inclina = 0;
     const rumo = p.vx || p.vz ? Math.atan2(p.vz, p.vx) : p.rumo;
+    if (p.tipo === 'meteoro' && p.arco) return meteoro(p, t);
     if (p.arco) {
       const { de, para, altura = 6 } = p.arco;
       const u = Math.min(1, Math.max(0, p.arco.t));
@@ -134,19 +163,25 @@ export function criarTiros(palco) {
     const g = Math.max(1, (p.raio || 0.35) / 0.35);
     const longo = 1 + (g - 1) * 0.4;
     const nasce = Math.min(1, 0.45 + p.idade * 7);
-    const rastro = (comprimento, grosso, tinta = RASTRO, recuo = 0.2) => {
+    const rastro = (comprimento, grosso, recuo) => {
       if (vel < 2 || p.arco) return;
       const c = Math.min(comprimento, 0.3 + p.idade * vel);
-      rastros.por(x - Math.cos(rumo) * recuo, y, z - Math.sin(rumo) * recuo, c, grosso, grosso, -rumo, 0, 0, tinta);
+      rastros.por(x - Math.cos(rumo) * recuo, y, z - Math.sin(rumo) * recuo, c, grosso, grosso, -rumo, 0, 0, RASTRO_INIMIGO);
     };
+    if (!inimigo) efeitos.desenhar(p, x, y, z, rumo, vel, j, t);
     const reto = (l, s = k * nasce) => l.por(x, y, z, s * longo, s * g, s * g, -rumo, inclina);
 
     switch (p.tipo) {
       case 'bala-inimiga': {
         const s = Math.max(0.58, p.raio * 1.5) * (1 + 0.09 * Math.sin(t * 16 + p.id));
         inimigas.por(x, y, z, s, s, s, -rumo);
-        rastro(1.6, s * 1.1, RASTRO_INIMIGO, s);
+        rastro(1.6, s * 1.1, s);
         chao.marca(MARCA.SOMBRA, x, z, s, s, 0, 0, MAGENTA, 0.38);
+        break;
+      }
+      case 'espinho': {
+        inimigas.por(x, y, z, 1.5, 0.45, 0.45, -rumo);
+        chao.marca(MARCA.SOMBRA, x, z, 0.5, 0.5, 0, 0, MAGENTA, 0.38);
         break;
       }
       case 'nota': {
@@ -155,10 +190,25 @@ export function criarTiros(palco) {
         chao.marca(MARCA.SOMBRA, x, z, s * 0.8, s * 0.8, 0, 0, MAGENTA, 0.38);
         break;
       }
-      case 'virote': reto(virotes); rastro(3.5, 0.5 * k * g, p.evoluido ? EVOLUIDO : RASTRO, longo); break;
-      case 'arpao': reto(arpoes); rastro(2.6, 0.3 * g, RASTRO, 1.3 * longo); break;
-      case 'flecha': reto(flechas, 1.05 * k * nasce); rastro(1.6, 0.18 * g, RASTRO, 0.6 * longo); break;
+      case 'virote': reto(virotes); break;
+      case 'arpao': reto(arpoes); break;
+      case 'flecha': reto(flechas, 1.05 * k * nasce); break;
       case 'estilhaco': reto(estilhacos, 0.8); break;
+      case 'leme': {
+        const s = (p.raio / 1.9) * nasce; // do tamanho do que fere
+        lemes.por(x, y, z, s, s, s, t * 13 + p.id);
+        chao.marca(MARCA.ANEL, x, z, 1.5 * s, 1.5 * s, 0, 0.2, p.evoluido ? EVOLUIDO : RASTRO, 0.5);
+        break;
+      }
+      case 'tridente': reto(tridentes); break;
+      case 'coco': {
+        const s = (p.evoluido ? 1.1 : 0.78) * nasce * g;
+        cocos.por(x, y, z, s, s, s, -rumo, -t * 14);
+        break;
+      }
+      case 'espectro':
+        espectros.por(x, y, z, 0.5, 0.5, 0.5, -rumo);
+        break;
       case 'jarro': jarros.por(x, y, z, 1, 1, 1, -rumo, -t * 6 - p.id); break;
       case 'granada': granadas.por(x, y, z, k, k, k, t * 5, t * 7 + p.id); break;
       case 'ancora': {
@@ -190,10 +240,28 @@ export function criarTiros(palco) {
         }
         const chumbo = p.tipo === 'chumbo';
         const s = (chumbo ? 0.23 : 0.42) * k * nasce;
-        balas.por(x, y, z, s * g, s * g, s * g, -rumo);
-        rastro(chumbo ? 0.9 : 1.7, s * g * 1.5, p.evoluido ? EVOLUIDO : RASTRO, s * g);
+        // brasa do metralha evoluído: a bala também muda de cor
+        balas.por(x, y, z, s * g, s * g, s * g, -rumo, 0, 0, chumbo && p.evoluido && vel < 45 ? BRASA : null);
       }
     }
+  }
+
+  // cai do alto, em chamas, deixando um rastro
+  function meteoro(p, t) {
+    const { de, para } = p.arco;
+    const u = Math.min(1, Math.max(0, p.arco.t));
+    const ponto = (v) => [de.x + (para.x - de.x) * v, alturaMar(para.x, para.z, t) + 26 * (1 - v ** 1.6), de.z + (para.z - de.z) * v];
+    const [x, y, z] = ponto(u);
+    rochas.por(x, y, z, 1.5, 1.5, 1.5, t * 6 + p.id, t * 4, 0);
+    brasas.por(x, y, z, 2.3, 2.3, 2.3, t * 8, 0, 0, FOGO, 0.5);
+    for (let k = 1; k <= 9; k++) {
+      const [rx, ry, rz] = ponto(Math.max(0, u - k * 0.028));
+      const g = 1.6 - k * 0.14 + Math.sin(t * 30 + k * 2 + p.id) * 0.18;
+      const treme = Math.sin(t * 23 + k * 5) * 0.25;
+      brasas.por(rx + treme, ry, rz - treme, g, g, g, t * 9 + k, k, 0, k < 3 ? EVOLUIDO : k < 6 ? FOGO : BRASA, 0.9 - k * 0.08);
+    }
+    chao.marca(MARCA.SOMBRA, para.x, para.z, p.area * u * 0.7, p.area * u * 0.7, 0, 0, SOMBRA, 0.35);
+    chao.marca(MARCA.ANEL, para.x, para.z, p.area * (1.4 - u * 0.5), p.area * (1.4 - u * 0.5), 0, 0.12, FOGO, 0.4 + u * 0.5);
   }
 
   return {

@@ -5,6 +5,7 @@ import { criarLote } from './lote.js';
 const TETO = 24;
 const BRANCO = new THREE.Color('#ffffff');
 const OURO = new THREE.Color('#ffc61a');
+const LARANJA = new THREE.Color('#ff8a1c');
 
 function atlas() {
   const tela = document.createElement('canvas');
@@ -69,19 +70,22 @@ export function criarNumeros(palco) {
       for (const n of vivos) {
         if (!n.vivo) continue;
         n.idade += dt;
-        if (n.idade > 0.75) { n.vivo = false; continue; }
-        const estouro = n.idade < 0.12 ? 1.6 - n.idade * 5 : 1;
-        const escala = (n.critico ? 1.5 : 1) * estouro;
-        const alfa = Math.min(1, (0.75 - n.idade) * 5);
+        const vida = n.critico ? 0.9 : 0.7;
+        if (n.idade > vida) { n.vivo = false; continue; }
+        // o crítico nasce enorme, passa do ponto, assenta e pula mais alto
+        const estouro = n.idade < 0.14 ? 1 + (1 - n.idade / 0.14) * (n.critico ? 1.3 : 0.6) : 1;
+        const escala = (n.critico ? 1.7 : 1) * estouro;
+        const alfa = Math.min(1, (vida - n.idade) * 5);
+        const salto = n.critico ? Math.sin(Math.min(1, n.idade / 0.4) * Math.PI * 0.75) * 2 : 0;
         let v = Math.min(99999, Math.round(n.valor));
         let quantos = 0;
         do { digitos[quantos++] = v % 10; v = Math.floor(v / 10); } while (v > 0);
         const passo = 0.6 * escala;
-        const y = 2.6 + n.idade * 2.2;
+        const y = 2.6 + n.idade * 2.2 + salto;
         for (let k = 0; k < quantos; k++) {
           const d = (k - (quantos - 1) / 2) * passo;
           const x = n.x + n.pulo * n.idade - lado.x * d;
-          const i = lote.deFrente(camera, x, y - lado.y * d, n.z - lado.z * d, escala * 0.92, escala * 0.92, 0, n.critico ? OURO : BRANCO, alfa);
+          const i = lote.deFrente(camera, x, y - lado.y * d, n.z - lado.z * d, escala * 0.92, escala * 0.92, 0, n.critico ? (n.idade < 0.07 ? BRANCO : n.idade < 0.3 ? LARANJA : OURO) : BRANCO, alfa);
           lote.dados.array[i] = digitos[k];
         }
       }

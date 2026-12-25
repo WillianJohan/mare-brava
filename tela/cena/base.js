@@ -1,12 +1,13 @@
 // Palco 3D: renderizador, luzes, câmera e o jeito único de fazer peças cartunescas.
 import * as THREE from '../../vendor/three/three.module.js';
 import { mergeGeometries, mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
-import { ABERTURA, ADIANTE, ALTURA, RECUO, distanciaDaCamera } from './enquadre.js';
+import { aplicar, criarCamera, projetar } from './camera.js';
+import { ABERTURA } from './enquadre.js';
 import { ONDAS, alturaMar } from '../../nucleo/ondas.js';
-import { foco as seguidoDe } from './foco.js';
 
 export { THREE, ONDAS, alturaMar };
 
+const semMovimento = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const tons = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat);
 tons.minFilter = tons.magFilter = THREE.NearestFilter;
 tons.needsUpdate = true;
@@ -84,8 +85,7 @@ export function criarPalco(canvas) {
   sol.position.set(-30, 60, 25);
   cena.add(sol);
 
-  const foco = new THREE.Vector3();
-  const estado = { tremor: 0, porto: true, zoom: 30, giroPorto: 0, sobe: 0, erguido: 0 };
+  const olho = criarCamera({ calmo: () => !!semMovimento?.matches });
   let densidade = Math.min(devicePixelRatio || 1, 1.75);
   let lentos = 0;
 
@@ -95,7 +95,6 @@ export function criarPalco(canvas) {
     renderizador.setPixelRatio(densidade);
     renderizador.setSize(l, a, false);
     camera.aspect = l / a;
-    estado.erguido = 0;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
@@ -104,44 +103,17 @@ export function criarPalco(canvas) {
 
   return {
     THREE, renderizador, cena, camera, alturaMar,
-    tremer(forca) { estado.tremor = Math.min(2.2, Math.max(estado.tremor, forca)); },
+    tremer: olho.tremer,
     // porto = tela inicial: câmera baixa e perto, girando em volta do navio
-    modoPorto(sim) { estado.porto = sim; estado.zoom = 30; },
+    modoPorto: olho.modoPorto,
     // joga o navio para cima na tela (parte da altura): cartas do duelo abertas embaixo
-    erguer(parte) { estado.sobe = parte; },
-    enquadrar(mundo, dt, t) {
-      const j = seguidoDe(mundo);
-      const suave = 1 - Math.exp(-dt * 6);
-      if (estado.porto) {
-        estado.giroPorto += dt * 0.25;
-        const retrato = camera.aspect < 1;
-        const d = (retrato ? 17 : 13);
-        camera.position.set(j.x + Math.cos(estado.giroPorto) * d, 6.5, j.z + Math.sin(estado.giroPorto) * d);
-        // no celular o painel ocupa a parte de baixo: olhar mais baixo joga o navio para cima na tela
-        camera.lookAt(j.x, retrato ? -2.6 : 1.4, j.z);
-        foco.set(j.x, 0, j.z);
-        return;
-      }
-      const sobe = estado.porto ? 0 : estado.sobe;
-      if (Math.abs(sobe - estado.erguido) > 0.001) {
-        estado.erguido += (sobe - estado.erguido) * suave;
-        const { clientWidth: l, clientHeight: a } = canvas;
-        camera.setViewOffset(l, a, 0, estado.erguido * a, l, a);
-      }
-      // começo de duelo ou troca de quem se assiste: o alvo está longe, a câmera pula
-      if (Math.hypot(j.x - foco.x, j.z - foco.z) > 30) foco.set(j.x, 0, j.z);
-      // olha um pouco à frente do navio
-      foco.x += (j.x + j.vx * ADIANTE - foco.x) * suave;
-      foco.z += (j.z + j.vz * ADIANTE - foco.z) * suave;
-      const alvo = distanciaDaCamera(j.escala, camera.aspect);
-      estado.zoom += (alvo - estado.zoom) * (1 - Math.exp(-dt * 2));
-      const treme = estado.tremor;
-      estado.tremor *= Math.exp(-dt * 7);
-      const tx = Math.sin(t * 61) * treme * 0.5;
-      const tz = Math.cos(t * 53) * treme * 0.5;
-      camera.position.set(foco.x + tx, estado.zoom * ALTURA, foco.z + estado.zoom * RECUO + tz);
-      camera.lookAt(foco.x + tx, 0, foco.z + tz);
-    },
+    erguer: olho.erguer,
+    // reação da câmera por nome (cena/camera.js): palco.reagir('furia', { forca, dir })
+    reagir: olho.reagir,
+    evento: olho.evento,
+    enquadrar(mundo, dt) { aplicar(olho.atualizar(mundo, dt, camera.aspect), camera, cena, canvas); },
+    // ponto do mar em -1..1 da tela, mesmo fora dela
+    naVista: (x, z, saida) => projetar(olho.pose, x, z, saida),
     // aparelho que não acompanha perde resolução aos poucos, nunca fluidez
     medir(dt) {
       lentos = dt > 1 / 42 ? lentos + 1 : Math.max(0, lentos - 0.5);

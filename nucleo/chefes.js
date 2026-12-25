@@ -1,4 +1,4 @@
-// Os quatro chefes e o tentáculo do Kraken. Todo golpe é marcado no mar antes (zona 'aviso', pelo menos 0,9 s)
+// Os chefes (o Rei Caranguejo mora em chefes/) e o tentáculo do Kraken. Todo golpe é marcado no mar antes (zona 'aviso', pelo menos 0,9 s)
 // e abaixo de metade da vida eles apressam o ritmo. O navio mais lento (8,6) tem que conseguir sair de todos.
 import { disparar, navegar } from './comportamentos.js';
 import { INIMIGOS } from './dados/inimigos.js';
@@ -7,19 +7,19 @@ import { criarInimigo, livre, pontoNoAnel } from './inimigos.js';
 import { LENTO } from './jogador.js';
 import { criarZona } from './projetil.js';
 
-const furioso = (i) => i.vida < i.vidaMax / 2;
-const pressa = (i) => (furioso(i) ? 1.35 : 1);
+export const furioso = (i) => i.vida < i.vidaMax / 2;
+export const pressa = (i) => (furioso(i) ? 1.35 : 1);
 const depois = (mundo, segundos, fazer) => (mundo.roteiro.agenda ??= []).push({ em: mundo.tempo + segundos, fazer, presa: mundo.jogador });
 
-const circulo = (mundo, i, x, z, raio, dano, duracao) => criarZona(mundo, { tipo: 'aviso', dono: 'inimigo', forma: 'circulo', x, z, raio, dano: dano * i.fatorDano, duracao, fonte: i.tipo });
+export const circulo = (mundo, i, x, z, raio, dano, duracao) => criarZona(mundo, { tipo: 'aviso', dono: 'inimigo', forma: 'circulo', x, z, raio, dano: dano * i.fatorDano, duracao, fonte: i.tipo });
 // a faixa sai de (x, z) e segue `comprimento` na direção `rumo`; a zona guarda o centro dela
-const faixa = (mundo, i, x, z, rumo, comprimento, largura, dano, duracao) => criarZona(mundo, {
+export const faixa = (mundo, i, x, z, rumo, comprimento, largura, dano, duracao) => criarZona(mundo, {
   tipo: 'aviso', dono: 'inimigo', forma: 'faixa', x: x + (Math.cos(rumo) * comprimento) / 2, z: z + (Math.sin(rumo) * comprimento) / 2,
   rumo, comprimento, largura, raio: largura / 2, dano: dano * i.fatorDano, duracao, fonte: i.tipo,
 });
 
 // ponto em volta do jogador, puxado para longe das minas
-function perto(mundo, rumo, distanciaDoJogador) {
+export function perto(mundo, rumo, distanciaDoJogador) {
   const j = mundo.jogador;
   const limite = mundo.config.mapa.raio - mundo.config.mapa.avisoMinas;
   let x = j.x + Math.cos(rumo) * distanciaDoJogador;

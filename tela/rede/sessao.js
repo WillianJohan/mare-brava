@@ -1,6 +1,7 @@
 // A sala e a partida em rede. O anfitrião roda a simulação; o convidado manda o direcional e desenha os retratos.
 import { NAVIOS, armaValida, navioPorId } from '../../nucleo/dados/navios.js';
 import { abandonar } from '../../nucleo/duelo.js';
+import { soltarFuria } from '../../nucleo/furias.js';
 import { comNavio } from '../../nucleo/frota.js';
 import { limitar } from '../../nucleo/geometria.js';
 import { criarMundo, passo as simular } from '../../nucleo/mundo.js';
@@ -156,7 +157,7 @@ export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, t
     const { mundo } = sessao;
     const dele = sessao.jogadores.find((o) => o.id === id);
     const j = navioNoMar(id);
-    if (['navio', 'aposto', 'ausente', 'trocar'].includes(m.t) && ++c.pedidos > PEDIDOS) return;
+    if (['navio', 'aposto', 'ausente', 'trocar', 'furia'].includes(m.t) && ++c.pedidos > PEDIDOS) return;
     switch (m.t) {
       case 'e':
         if (!j || !Number.isInteger(m.n)) return;
@@ -190,6 +191,9 @@ export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, t
         comNavio(mundo, j, () => {
           if (trocarOpcoes(mundo)) mundo.eventos.push({ tipo: mundo.origemOpcoes === 'bau' ? 'bau' : 'cartas' });
         });
+        return;
+      case 'furia':
+        if (j && sessao.fase === 'jogando' && !c.ausente) soltarFuria(mundo, j);
         return;
       case 'ausente':
         if (c.ausente === !!m.sim) return;
@@ -300,6 +304,10 @@ export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, t
     trocar() {
       const { mundo } = sessao;
       return !!mundo && comNavio(mundo, mundo.jogador, () => trocarOpcoes(mundo));
+    },
+    furia() {
+      const { mundo } = sessao;
+      return !!mundo && !sessao.parada && soltarFuria(mundo, mundo.jogador);
     },
     ausente(sim) {
       const parada = sim ? 'anfitriao-ausente' : '';
@@ -456,6 +464,12 @@ export async function entrarSala({ codigo, nome, navio, arma, chave = '', ao = {
     trocar() {
       if (!sessao.mundo?.opcoes.length || sessao.mundo.trocas <= 0) return false;
       ligacao.enviar({ t: 'trocar', lote: convidado.lote });
+      return true;
+    },
+    // só o pedido: quem decide é o anfitrião
+    furia() {
+      if (encerrada || sessao.fase !== 'jogando' || !(sessao.mundo?.jogador.furia.carga >= 1)) return false;
+      ligacao.enviar({ t: 'furia' });
       return true;
     },
     // a tela chama isto a cada toque: só vai quando muda

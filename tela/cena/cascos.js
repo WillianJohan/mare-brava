@@ -128,10 +128,24 @@ function tecido(pano, nu, nv, ponto, cor, sopro, onda) {
 const tom = (cor, k) => `#${new THREE.Color(cor).multiplyScalar(k).getHexString()}`;
 
 // vela redonda (atravessada), com as duas vergas
-function velaRedonda(o, x, y0, y1, larg, cor, listra) {
+// emblemas das velas, em (p, q) de -1 a 1 no meio do pano
+const disco = (p, q, x, y, r) => Math.hypot(p - x, q - y) < r;
+const EMBLEMAS = {
+  pata: (p, q) => disco(p, q * 1.15, 0, -0.32, 0.42) || disco(p, q, -0.5, 0.18, 0.2) || disco(p, q, -0.18, 0.48, 0.21) || disco(p, q, 0.18, 0.48, 0.21) || disco(p, q, 0.5, 0.18, 0.2),
+  touro: (p, q) => (Math.abs(p) < 0.34 - Math.max(0, -q) * 0.22 && q < 0.22 && q > -0.62) || (disco(p, q, 0, 0.46, 0.72) && !disco(p, q, 0, 0.78, 0.68) && q > -0.05),
+  escudo: (p, q) => Math.abs(p) < (q > 0 ? 0.55 : 0.55 + q * 0.7) && q < 0.6 && q > -0.75 && !(Math.abs(p) < 0.12 || Math.abs(q - 0.08) < 0.13),
+};
+function velaRedonda(o, x, y0, y1, larg, cor, listra, emblema, tinta = '#3d2638') {
   const bojo = (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.1 + v * 0.8));
-  tecido(o.pano, 8, 6, (u, v) => [x + 0.16 + bojo(u, v) * 0.34, y0 + (y1 - y0) * v + Math.sin(Math.PI * u) * 0.12 * (1 - v), (u - 0.5) * larg * (1 - v * 0.16)],
-    (u, v, i, j) => (i === 0 || i === 7 || j === 0 || j === 5 ? tom(listra ?? cor, 0.72) : listra && (i === 2 || i === 5) ? listra : cor), (u, v) => [bojo(u, v) * 0.3, 0, 0]);
+  const desenho = EMBLEMAS[emblema];
+  const nu = desenho ? 16 : 8;
+  const nv = desenho ? 12 : 6;
+  tecido(o.pano, nu, nv, (u, v) => [x + 0.16 + bojo(u, v) * 0.34, y0 + (y1 - y0) * v + Math.sin(Math.PI * u) * 0.12 * (1 - v), (u - 0.5) * larg * (1 - v * 0.16)],
+    (u, v, i, j) => {
+      if (i === 0 || i === nu - 1 || j === 0 || j === nv - 1) return o.ouro ? OURO : tom(listra ?? cor, 0.72);
+      if (desenho?.((u - 0.5) * 3.1, (v - 0.5) * 2.5)) return tinta;
+      return listra && (desenho ? i === 2 || i === nu - 3 : i === 2 || i === 5) ? listra : cor;
+    }, (u, v) => [bojo(u, v) * 0.3, 0, 0]);
   o.solido.push(cil(0.06, 0.06, larg * 1.06, MADEIRA, { x: x + 0.12, y: y0, rx: Math.PI / 2 }, 6), cil(0.06, 0.06, larg * 0.92, MADEIRA, { x: x + 0.12, y: y1, rx: Math.PI / 2 }, 6));
 }
 
@@ -140,11 +154,16 @@ function velaTriangular(o, x, y0, y1, comp, giro, cor, listra) {
   const dx = -Math.cos(giro);
   const dz = Math.sin(giro);
   const bojo = (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.08 + v * 0.8));
-  tecido(o.pano, 8, 8, (u, v) => {
+  const nu = listra ? 14 : 8;
+  const ave = (u, v) => {
+    const p = (u - 0.4) * 3.4, q = (v - 0.52) * 4.4;
+    return Math.abs(q - Math.abs(p) * 0.75 + 0.15) < 0.34 * (1.15 - Math.abs(p)) || (Math.abs(p) < 0.17 && q < 0.2 && q > -0.62 - Math.abs(p));
+  };
+  tecido(o.pano, nu, nu, (u, v) => {
     const r = u * comp * (1 - v * 0.96);
     const b = bojo(u, v) * 0.45;
     return [x + dx * r + dz * b, y0 + (y1 - y0) * v, dz * r - dx * b];
-  }, (u, v, i, j) => (i === 7 || j === 0 ? tom(cor, 0.72) : listra && (j === 2 || j === 4) ? listra : cor), (u, v) => [dz * bojo(u, v) * 0.25, 0, -dx * bojo(u, v) * 0.25]);
+  }, (u, v, i, j) => (i === nu - 1 || j === 0 ? (o.ouro ? OURO : tom(cor, 0.72)) : listra && ave(u, v) ? '#2d4f9e' : listra && v > 0.14 && v < 0.29 ? listra : cor), (u, v) => [dz * bojo(u, v) * 0.25, 0, -dx * bojo(u, v) * 0.25]);
   o.solido.push(tubo([[x, y0 - 0.04, 0], [x + dx * comp * 1.03, y0 - 0.04, dz * comp * 1.03]], 0.065, MADEIRA, 1));
 }
 
@@ -159,7 +178,8 @@ function velaLeque(o, x, y0, alt, comp, giro, cor) {
     const b = Math.sin(Math.PI * u) * 0.22 + 0.07;
     return [x + dx * r + dz * b, y0 + alt * v * (1 + u * 0.12) + u * u * 0.3 * v, dz * r - dx * b];
   };
-  tecido(o.pano, 6, 12, lugar, (u, v, i, j) => (i === 5 ? '#4a2350' : j % 3 === 0 ? '#b8402a' : Math.floor(j / 3) % 2 ? '#ffe08a' : cor), (u) => [dz * Math.sin(Math.PI * u) * 0.2, 0, -dx * Math.sin(Math.PI * u) * 0.2]);
+  const lua = (u, v) => disco((u - 0.48) * 2.6, (v - 0.5) * 3.2, 0, 0, 0.82) && !disco((u - 0.48) * 2.6, (v - 0.5) * 3.2, 0.38, 0.28, 0.66);
+  tecido(o.pano, 12, 16, lugar, (u, v, i, j) => (i >= 10 ? (o.ouro ? OURO : '#4a2350') : lua(u, v) ? '#fff6dc' : j % 4 === 0 ? '#b8402a' : Math.floor(j / 4) % 2 ? '#ffe08a' : cor), (u) => [dz * Math.sin(Math.PI * u) * 0.2, 0, -dx * Math.sin(Math.PI * u) * 0.2]);
   for (let k = 0; k <= 4; k++) {
     const v = k / 4;
     o.solido.push(tubo([lugar(0, v), lugar(0.5, v), lugar(1, v)], 0.04, ESCURO, 6));
@@ -179,9 +199,48 @@ function mastro(o, x, pe, topo, grosso = 0.13, cor = MADEIRA) {
   o.solido.push(cil(grosso * 1.5, grosso * 1.7, 0.16, ESCURO, { x, y: pe + 0.08 }, 8));
 }
 
-export function lanterna(o, x, y, z, cor = '#ffcf4a', r = 0.17) {
-  o.luz.push(bola(r, cor, { x, y, z, sy: 1.15 }, 1));
-  o.solido.push(cil(r * 0.6, r * 0.75, 0.08, ESCURO, { x, y: y + r * 1.15, z }, 6), cil(r * 0.55, r * 0.4, 0.07, ESCURO, { x, y: y - r * 1.12, z }, 6));
+// lanterna de gancho: quem a desenha e balança é o navio.js
+function pendurada(o, x, y, z, cor = '#ffcf4a', r = 0.16, pe) {
+  o.pendentes.push({ x, y: y + r * 1.9, z, r, cor });
+  if (pe !== undefined) o.solido.push(cil(0.035, 0.045, y + r * 2 - pe, ESCURO, { x, y: (pe + y + r * 2) / 2, z }, 5));
+  else o.solido.push(caixa(0.3, 0.05, 0.05, ESCURO, { x: x + 0.13, y: y + r * 1.95, z }));
+}
+
+// cordame: sem contorno e sem sombra, para ficar fino
+const corda = (o, a, b, cor = '#4a3022') => o.luz.push(tubo([a, b], 0.018, cor, 1));
+function estais(o, x, topo, m) {
+  const { meio, conves, largo, planta, f } = m;
+  const alto = topo - 0.18;
+  corda(o, [x, alto, 0], [meio * 0.97, conves(1) + f.borda, 0]);
+  for (const l of [1, -1]) {
+    for (const d of [-0.5, 0]) {
+      const s = (x + d) / meio;
+      corda(o, [x, alto, 0], [s * meio, conves(s) + f.borda, l * planta(s) * largo]);
+    }
+    // degraus da enxárcia
+    const s = (x - 0.25) / meio;
+    const chao = conves(s) + f.borda;
+    for (const k of [0.25, 0.5]) {
+      const z = l * planta(s) * largo * (1 - k);
+      corda(o, [x - 0.5 * (1 - k), chao + (alto - chao) * k, z], [x, chao + (alto - chao) * k, z]);
+    }
+  }
+}
+
+// castelo de popa: uma varanda por fora do espelho, sem tomar lugar no convés
+function galeria(o, navio, m, est) {
+  const { meio, conves, largo, planta, f } = m;
+  const w = planta(-1) * largo * 2;
+  const topo = conves(-1) + f.borda;
+  const x = -meio - 0.17;
+  o.solido.push(caixa(0.34, 0.42, w * 0.88, navio.cor, { x, y: topo - 0.25 }), caixa(0.44, 0.08, w * 0.98, OURO, { x: x - 0.02, y: topo - 0.01 }), caixa(0.3, 0.09, w * 0.7, ESCURO, { x: x + 0.02, y: topo - 0.5 }));
+  for (let k = -1; k <= 1; k++) o.luz.push(caixa(0.05, 0.22, w * 0.18, '#ffe98a', { x: x - 0.18, y: topo - 0.24, z: k * w * 0.26 }));
+  if (est < 3) return;
+  o.solido.push(caixa(0.26, 0.34, w * 0.66, navio.cor, { x: x - 0.04, y: topo + 0.2 }), caixa(0.36, 0.08, w * 0.76, OURO, { x: x - 0.05, y: topo + 0.4 }), bola(0.15, OURO, { x: x - 0.06, y: topo + 0.55 }, 0));
+  for (const k of [-1, 1]) {
+    o.luz.push(caixa(0.05, 0.18, w * 0.17, '#ffe98a', { x: x - 0.18, y: topo + 0.2, z: k * w * 0.17 }));
+    o.solido.push(cone(0.11, 0.42, OURO, { x: x - 0.05, y: topo + 0.62, z: k * w * 0.36 }, 5), cil(0.05, 0.08, 0.66, OURO, { x: x - 0.14, y: topo - 0.14, z: k * w * 0.47 }, 6));
+  }
 }
 
 function olho(o, x, y, z, lado) {
@@ -264,14 +323,14 @@ const DESENHOS = {
     const x = meio * 0.1;
     mastro(o, x, conves(0), 3.45);
     velaTriangular(o, x - 0.08, 1.15, 3.1, meio * 0.95, 0.42, navio.vela, navio.cor);
+    estais(o, x, 3.45, m);
     // bujarrona
     tecido(o.pano, 6, 6, (u, v) => [x + 0.12 + (meio + 0.6 - x) * u * (1 - v), conves(1) + 0.55 + (3.0 - conves(1) - 0.55) * v - u * (1 - v) * 0.02 + (1 - u) * (1 - v) * -0.25, -Math.sin(Math.PI * u) * (1 - v) * 0.3],
       (u, v, i, j) => (j === 0 ? tom(navio.vela, 0.72) : navio.vela), (u, v) => [0, 0, -Math.sin(Math.PI * u) * (1 - v) * 0.2]);
     bandeira(o, x, 3.75, 0.8, 0.42, navio.cor, '#ffffff');
     if (est >= 2) {
       flamula(o, meio + 0.75, conves(1) + 0.75, 0.6, OURO);
-      lanterna(o, -meio - 0.02, conves(-1) + 0.55, planta(-1) * largo * 0.8);
-      lanterna(o, -meio - 0.02, conves(-1) + 0.55, -planta(-1) * largo * 0.8);
+      for (const l of [1, -1]) o.solido.push(cone(0.13, 0.75, OURO, { x: meio - 0.2, y: conves(0.9) + 0.02, z: l * planta(0.85) * largo, rz: Math.PI / 2 + 0.35, ry: -l * 0.45, sz: 0.35 }, 4));
     }
     if (est >= 3) {
       const x2 = -meio * 0.35;
@@ -300,12 +359,14 @@ const DESENHOS = {
     mastro(o, x, conves(0), 3.6, 0.15);
     mastro(o, x2, conves(-0.4), 3.0, 0.13);
     const w = navio.largura;
-    velaRedonda(o, x, 1.95, 2.95, w * 0.92, navio.vela, navio.cor);
+    velaRedonda(o, x, 1.95, 2.95, w * 0.92, navio.vela, navio.cor, 'pata', '#8a5530');
     velaRedonda(o, x2, 1.75, 2.5, w * 0.8, navio.vela);
+    estais(o, x, 3.6, m);
+    estais(o, x2, 3.0, m);
+    // coleira da carranca
+    o.solido.push(aro(0.31, 0.06, '#d8503a', { x: meio - 0.06, y: cy - 0.03, ry: Math.PI / 2 }, 10), bola(0.09, OURO, { x: meio + 0.02, y: cy - 0.36 }, 0));
     if (est >= 2) {
       velaRedonda(o, x2, 2.6, 3.0, w * 0.55, navio.vela, navio.cor);
-      lanterna(o, -meio - 0.05, conves(-1) + 0.6, planta(-1) * largo * 0.8);
-      lanterna(o, -meio - 0.05, conves(-1) + 0.6, -planta(-1) * largo * 0.8);
     }
     bandeira(o, x2, 3.35, 0.95, 0.55, ESCURO, '#ffffff');
     if (est >= 3) {
@@ -355,7 +416,7 @@ const DESENHOS = {
     }
     for (const l of [1, -1]) o.solido.push(tubo([[xf, y1 + 0.06, l * zf], [(xf + xp) / 2, y1 + 0.06, l * planta(-0.8) * largo * 1.02], [xp, y1 + 0.06, l * zp]], 0.085, ouro, 8));
     o.solido.push(cil(0.085, 0.085, zp * 2, ouro, { x: xp, y: y1 + 0.06, rx: Math.PI / 2 }, 6));
-    for (const l of [1, -1]) lanterna(o, xp - 0.12, y1 + 0.42, l * zp * 0.85, '#ffcf4a', 0.23);
+    for (const l of [1, -1]) pendurada(o, xp - 0.42, y1 + 0.2, l * zp * 0.9, '#ffcf4a', 0.21);
     // cintas e portinholas na barriga
     for (const l of [1, -1]) {
       for (const s of [-0.62, -0.35, -0.08, 0.19, 0.46]) {
@@ -376,7 +437,9 @@ const DESENHOS = {
     mastro(o, x, conves(0.3), 3.9, 0.18);
     mastro(o, x2, conves(-0.35), 4.2, 0.19);
     velaRedonda(o, x, 2.1, 3.1, w * 0.9, navio.vela, navio.cor);
-    velaRedonda(o, x2, 2.3, 3.4, w * 0.95, navio.vela, navio.cor);
+    velaRedonda(o, x2, 2.3, 3.4, w * 0.95, navio.vela, navio.cor, 'touro', '#5a2018');
+    estais(o, x, 3.9, m);
+    estais(o, x2, 4.2, m);
     bandeira(o, x2, 4.75, 1.15, 0.65, ESCURO, '#ffffff');
     o.solido.push(cil(0.05, 0.05, 0.6, MADEIRA, { x: x2, y: 4.65 }, 5));
     if (est >= 2) {
@@ -409,7 +472,7 @@ const DESENHOS = {
     const yc = conves(-0.9);
     for (const l of [1, -1]) {
       o.solido.push(cil(0.06, 0.06, 0.75, '#c2405a', { x: xc, y: yc + 0.35, z: l * largo * 0.55 }, 6));
-      lanterna(o, xc - 0.15, yc + 0.45, l * largo * 0.82, '#ff9d3c', 0.22);
+      pendurada(o, xc - 0.15, yc + 0.42, l * largo * 0.86, '#ff9d3c', 0.22);
     }
     o.solido.push(cone(0.6, 0.35, '#2f8f7a', { x: xc - 0.12, y: yc + 0.9, sz: largo * 1.25, sx: 0.65, ry: Math.PI / 4 }, 4), bola(0.11, OURO, { x: xc - 0.12, y: yc + 1.14 }, 0));
     const x = meio * 0.35;
@@ -419,10 +482,14 @@ const DESENHOS = {
     velaLeque(o, x - 0.02, 1.35, 1.7, meio * 0.5, 1.15, navio.vela);
     velaLeque(o, x2 - 0.02, 1.3, 1.4, meio * 0.5, 1.15, navio.vela);
     bandeira(o, x, 3.7, 0.75, 0.4, '#ffd23f', navio.cor);
-    for (const l of [1, -1]) lanterna(o, meio * 0.55, conves(0.55) + 0.58, l * planta(0.55) * largo, '#ffcf4a', 0.15);
+    for (const l of [1, -1]) pendurada(o, meio * 0.55, conves(0.55) + 0.55, l * planta(0.55) * largo, '#ffcf4a', 0.15, conves(0.55));
+    estais(o, x, 3.3, m);
+    estais(o, x2, 2.9, m);
+    // juba e bigodes do dragão
+    for (const l of [1, -1]) o.solido.push(tubo([[meio * 0.97 + 0.12, conves(1) - 0.08, l * 0.12], [meio + 0.55, conves(1) - 0.2, l * 0.42], [meio + 0.5, conves(1) + 0.12, l * 0.68]], 0.035, OURO, 8), cone(0.13, 0.42, '#2f8f7a', { x: meio * 0.9, y: conves(1) + 0.34, z: l * 0.16, rz: 0.7 }, 4));
     if (est >= 2) {
       flamula(o, x2, 3.2, 1.2, OURO);
-      for (const l of [1, -1]) for (const s of [-0.5, 0.05]) lanterna(o, s * meio, conves(s) + 0.56, l * planta(s) * largo, s < 0 ? '#ff9d3c' : '#ffe27a', 0.16);
+      for (const l of [1, -1]) for (const s of [-0.5, 0.05]) pendurada(o, s * meio, conves(s) + 0.53, l * planta(s) * largo, s < 0 ? '#ff9d3c' : '#ffe27a', 0.16, conves(s));
     }
     if (est >= 3) {
       mastro(o, 0, conves(0), 4.3, 0.15, '#c2405a');
@@ -450,6 +517,10 @@ const DESENHOS = {
     // aríete de proa na linha d'água
     o.solido.push(cone(0.42, 1.3, ferro, { x: meio + 0.5, y: 0.08, rz: -Math.PI / 2, sz: 1.3 }, 6), caixa(0.25, 0.85, planta(1) * largo * 2.15, '#46566e', { x: meio - 0.02, y: 0.3 }));
     for (const l of [-0.6, 0, 0.6]) o.solido.push(bola(0.07, latao, { x: meio + 0.13, y: 0.55, z: l * planta(1) * largo * 1.3 }));
+    // carranca de tartaruga de ferro
+    const ty = conves(1) + 0.34;
+    o.solido.push(bola(0.36, '#5f9c6c', { x: meio + 0.22, y: ty, sx: 1.2, sy: 0.85 }, 1), bola(0.34, '#46566e', { x: meio + 0.02, y: ty + 0.16, sx: 0.9, sy: 0.7, sz: 1.25 }, 1), bola(0.09, latao, { x: meio + 0.08, y: ty + 0.44 }, 0));
+    for (const l of [1, -1]) olho(o, meio + 0.45, ty + 0.1, l * 0.23, l);
     // chaminés
     const chamine = (x, z, alt, r) => {
       const y = conves(0);
@@ -462,10 +533,10 @@ const DESENHOS = {
     for (const z of [-0.45, 0, 0.45]) o.luz.push(cil(0.09, 0.09, 0.06, '#ffe98a', { x: -meio * 0.18 + 0.26, y: conves(0) + 0.33, z: z * largo * 0.6, rz: Math.PI / 2 }, 8));
     const x = meio * 0.1;
     mastro(o, x, conves(0), 3.2, 0.13, '#46566e');
-    velaRedonda(o, x, 1.75, 2.65, navio.largura * 0.72, navio.vela, navio.cor);
+    velaRedonda(o, x, 1.75, 2.65, navio.largura * 0.72, navio.vela, navio.cor, 'escudo', '#c0392b');
+    estais(o, x, 3.2, m);
     bandeira(o, x, 3.55, 0.85, 0.5, '#d8503a', '#ffffff');
     if (est >= 2) {
-      for (const l of [1, -1]) lanterna(o, -meio * 0.96, conves(-1) + 0.6, l * planta(-1) * largo * 0.82);
       flamula(o, -meio * 0.42, conves(0) + 1.9, 0.9, latao);
     }
     if (est >= 3) {
@@ -490,8 +561,24 @@ const PALETAS = {
 // devolve as peças por material e onde ficam os mastros e a altura de cada encaixe
 export function construirCasco(navio, estagio) {
   const m = medidas(navio);
-  const o = { solido: [], luz: [], pano: [] };
-  casco(o.solido, navio, { casco: navio.cor, tabua: '#e6b06a', tabua2: '#d49a55', dentro: '#9c6238', ...(PALETAS[navio.id] ?? PALETAS.viralata) });
+  const o = { solido: [], luz: [], pano: [], pendentes: [], ouro: estagio >= 3 };
+  const cores = { casco: navio.cor, tabua: '#e6b06a', tabua2: '#d49a55', dentro: '#9c6238', ...(PALETAS[navio.id] ?? PALETAS.viralata) };
+  // o último estágio ganha corrimão e velas de ouro, sem perder a cor do navio
+  if (o.ouro) cores.corrimao = '#ffd95a';
+  casco(o.solido, navio, cores);
+  const { meio, conves, largo, planta, f } = m;
+  // lanternas de popa em todos; mais altas e para fora quando há varanda
+  if (navio.id !== 'touro') {
+    for (const l of [1, -1]) pendurada(o, -meio - (estagio >= 2 ? 0.52 : 0.24), conves(-1) + f.borda + (estagio >= 3 ? 0.2 : 0), l * planta(-1) * largo * 1.02, '#ffcf4a', 0.15);
+    if (estagio >= 2) galeria(o, navio, m, estagio);
+  }
+  if (estagio >= 2) {
+    // cinta dourada: bronze no segundo, ouro grosso no terceiro
+    for (const l of [1, -1]) {
+      const pts = [-1, -0.5, 0, 0.45, 0.85].map((s) => [s * meio * 0.98, conves(s) * 0.55, l * planta(s) * largo * 1.075 * (f.barriga ?? 1)]);
+      o.solido.push(tubo(pts, estagio >= 3 ? 0.06 : 0.045, estagio >= 3 ? OURO : '#c98a3a', 14));
+    }
+  }
   const extra = (DESENHOS[navio.id] ?? DESENHOS.viralata)(o, navio, estagio, m);
   jolly(o, m);
   const c = CAPITAO[navio.id] ?? CAPITAO.viralata;

@@ -1,6 +1,7 @@
 // O Megalodonte: tubarão-chefe em cinco pedaços (cabeça, mandíbula, tronco e duas partes da cauda), para ondular.
 import { THREE, alturaMar } from '../base.js';
-import { P, unir, esfera, cupula, bola, caixa, cone, cilindro, olho, material, lote, por, compor, tinta } from './pecas.js';
+import { P, unir, esfera, cupula, bola, caixa, cone, cilindro, olho, material, lote, por, compor, tinta, manchar } from './pecas.js';
+import { afundado, criarEnfeites } from './entrada.js';
 import { barbatana, caveira, em } from './piratas.js';
 
 const lados = [-1, 1];
@@ -28,12 +29,15 @@ function cabeca() {
   for (const s of lados) {
     p.push(olho(0.6, 0.5, s * 0.52, 0.17, s, { branco: '#ffe23a', brilho: 0.7, l: 8, a: 6, sobrancelha: '#1f3148' }));
     p.push(P(bola(0.05), '#101a28', { x: 1.3, y: 0.24, z: s * 0.22 }));
+    p.push(P(bola(0.04), '#ffffff', { x: 0.76, y: 0.64, z: s * 0.55 }, { brilho: 1 }));
+    // cracas no queixo de cima
+    p.push(P(cilindro(0.04, 0.085, 0.09, 6), '#e9e2cf', { x: -0.14, y: 0.66, z: s * 0.42, rx: s * 0.6 }));
     for (let k = 0; k < 3; k++) p.push(P(caixa(0.05, 0.42, 0.04), '#22374f', { x: -0.1 - k * 0.15, y: 0.2, z: s * (0.725 - k * 0.012), rz: 0.25 }));
   }
   // cicatriz no focinho
   p.push(P(caixa(0.55, 0.035, 0.06), CICATRIZ, { x: 0.82, y: 0.515, z: 0.13, ry: 0.5, rz: -0.28 }));
   for (let k = 0; k < 3; k++) p.push(P(caixa(0.05, 0.035, 0.22), CICATRIZ, { x: 0.66 + k * 0.17, y: 0.55 - k * 0.045, z: 0.2 - k * 0.09, ry: 0.5, rz: -0.28 }));
-  return unir(p);
+  return manchar(unir(p), 0.2);
 }
 function mandibula() {
   const p = [
@@ -43,7 +47,7 @@ function mandibula() {
     P(esfera(0.3, 8, 5), '#e85a72', { x: 0.5, y: -0.02, sx: 1.5, sy: 0.22 }),
   ];
   dentes(p, 0.4, 0.84, 0.57, -0.02, true);
-  return unir(p);
+  return manchar(unir(p), 0.14);
 }
 function tronco() {
   const p = [
@@ -71,11 +75,17 @@ function tronco() {
       P(new THREE.TorusGeometry(0.075, 0.022, 4, 8), '#d93a3a', { y: 0.72 }),
     ], { x, y, z, rx, rz }));
   }
+  // corrente enrolada e cracas no lombo
+  for (let k = 0; k < 7; k++) {
+    const a = -1.2 + k * 0.4;
+    p.push(P(new THREE.TorusGeometry(0.085, 0.028, 3, 6), FERRO, { x: 0.52, y: 0.1 + Math.cos(a) * 0.74, z: Math.sin(a) * 0.8, ry: k % 2 ? 0 : Math.PI / 2, rx: a }));
+  }
+  for (const [x, y, z, r] of [[-0.95, 0.68, 0.3, 0.11], [-0.78, 0.82, 0.1, 0.07], [0.05, 0.78, 0.55, 0.08]]) p.push(P(cilindro(r * 0.5, r, r, 6), '#e9e2cf', { x, y, z, rx: z * 0.9 }));
   for (const s of lados) {
     p.push(barbatana([[0.45, 0], [-0.45, 1.25], [-0.6, 1.2], [-0.35, 0]], 0.16, DORSO, { x: 0.05, y: -0.12, z: s * 0.68, rx: s * 1.82 }, { mexe: [0, 0.1, 0] }));
     for (let k = 0; k < 3; k++) p.push(P(caixa(0.05, 0.42, 0.05), CICATRIZ, { x: -0.4 - k * 0.14, y: 0.42, z: s * (0.73 - k * 0.012), rx: -s * 0.35, rz: -0.5 }));
   }
-  return unir(p);
+  return manchar(unir(p), 0.22);
 }
 function cauda1() {
   const p = [
@@ -85,7 +95,7 @@ function cauda1() {
     barbatana([[-0.15, 0.55], [-0.6, 0.95], [-0.62, 0.5]], 0.12, DORSO),
     P(caixa(0.4, 0.04, 0.06), CICATRIZ, { x: -0.15, y: 0.62, z: 0.14, ry: -0.6 }),
   ];
-  return unir(p);
+  return manchar(unir(p), 0.22);
 }
 function cauda2() {
   const p = [
@@ -93,7 +103,7 @@ function cauda2() {
     P(cone(0.22, 0.7, 8), PELE, { x: -0.72, y: 0.14, rz: Math.PI / 2 }),
     barbatana([[-0.65, 0.2], [-1.5, 1.55], [-1.3, 0.55], [-1.1, 0.15], [-1.3, -0.15], [-1.42, -0.65], [-0.8, 0]], 0.22, DORSO),
   ];
-  return unir(p);
+  return manchar(unir(p), 0.22);
 }
 
 export function criarMegalodonte(cena) {
@@ -103,15 +113,16 @@ export function criarMegalodonte(cena) {
   const base = new THREE.Matrix4(), junta = new THREE.Matrix4(), m = new THREE.Matrix4(), c1 = new THREE.Matrix4(), passo = new THREE.Matrix4();
   const cor = new THREE.Color();
   let fantasma = false, abre = 0;
+  const enfeites = criarEnfeites(cena);
   return {
-    zerar() { for (const l of lotes) l.malha.count = l.casca.count = 0; },
+    zerar() { for (const l of lotes) l.malha.count = l.casca.count = 0; enfeites.zerar(); },
     desenhar(i, jogador, t, sombra, aura, rastro, nascer) {
       const R = i.raio * 0.92 * nascer(i) * (1 + i.aviso * 0.08);
       const salto = i.acao === 'salto';
       const arco = salto ? Math.sin(Math.PI * i.salto) : 0;
       const mira = i.acao === 'mirando' ? Math.min(1, i.aviso) : 0;
       // submerso 0.45 deixa só a barbatana; mirando ele vem à tona para mostrar os dentes
-      const fundo = salto ? 0 : i.submerso * (1 - mira * 0.75) * R * 2.4;
+      const fundo = salto ? 0 : (i.submerso * (1 - mira * 0.75) + afundado(i)) * R * 2.4;
       const treme = Math.sin(t * 57) * i.aviso * 0.22;
       const alvo = salto || i.acao === 'mordida' ? 1 : mira ? 0.35 + mira * 0.65 : 0.12 + Math.max(0, Math.sin(t * 1.9)) * 0.12;
       abre += (alvo - abre) * 0.25;
@@ -129,6 +140,8 @@ export function criarMegalodonte(cena) {
       compor(m, 0.62, 0.04, 0, -Math.sin(ritmo + 0.9) * 0.09 * nada, 1, 1, 1, abre * 0.3);
       m.premultiply(base);
       por(lCabeca, m, cor);
+      if (i.acao === 'mirando') enfeites.lume(m, 1.0, 0.06, 0, 0.36, i.aviso, t);
+      enfeites.enviar();
       compor(passo, -0.08, -0.03, 0, 0, 1, 1, 1, -0.06 - abre * 0.85);
       por(lQueixo, junta.multiplyMatrices(m, passo), cor);
       compor(c1, -0.82, 0.02, 0, Math.sin(ritmo - 1.1) * 0.22 * nada, 1, 1, 1);
@@ -150,6 +163,7 @@ export function criarMegalodonte(cena) {
         if (!l.malha.count) continue;
         l.malha.instanceMatrix.needsUpdate = l.malha.instanceColor.needsUpdate = l.bate.needsUpdate = true;
       }
+      enfeites.chegada(i, t);
       const some = i.intangivel && !salto;
       if (some !== fantasma) {
         fantasma = some;

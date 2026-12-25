@@ -7,6 +7,7 @@ import { CONFIG } from './config.js';
 import { armaValida, navioPorId, vagaDaArma } from './dados/navios.js';
 import { COOP, DUELO, configDoDuelo, criarAlvo, encerrar, escolhendo, esperarEscolhas, lemeDe, passoDuelo } from './duelo.js';
 import { cadaNavio } from './frota.js';
+import { criarFuria, passoFurias } from './furias.js';
 import { VOLTA } from './geometria.js';
 import { montarGrade } from './grade.js';
 import { passoInimigos, passoRoteiro } from './inimigos.js';
@@ -43,6 +44,7 @@ function criarNavio({ id = 1, nome = '', navio, arma }, x = 0, z = 0) {
     vidas: 1, afundado: 0, protegido: 0, prazo: 0, folga: 0, afundou: 0, quedas: 0, saiu: false, agressor: null, entrada: { x: 0, z: 0 },
   };
   j.alvo = criarAlvo(j);
+  j.furia = criarFuria();
   return j;
 }
 
@@ -103,6 +105,7 @@ function andar(mundo, dt) {
   mundo.grade = montarGrade(mundo.inimigos);
   cadaNavio(mundo, () => passoArmas(mundo, dt));
   cadaNavio(mundo, () => passoPoderes(mundo, dt));
+  passoFurias(mundo, dt);
   passoProjeteis(mundo, dt);
   passoZonas(mundo, dt);
   mundo.inimigos = mundo.inimigos.filter((i) => i.vida > 0 && !i.fora);

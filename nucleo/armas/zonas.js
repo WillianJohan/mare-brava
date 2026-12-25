@@ -1,4 +1,5 @@
 import { ferirInimigo, ferirJogador } from '../dano.js';
+import { noAnel } from '../chefes/anel.js';
 import { cadaNavio, navioDe } from '../frota.js';
 import { VOLTA } from '../geometria.js';
 import { LIMITE_ZONAS, alvos, bichosEm, disparar, explodir, incendiar, semear } from './comum.js';
@@ -7,6 +8,8 @@ const PULSO = 0.35;
 const PULSO_INIMIGO = 0.8;
 const ARMAR = 0.25; // segundos até barril e mina aceitarem toque
 const PUXAO = 18;
+const PULSO_DO_TRIDENTE = 0.5;
+const LIGACAO = 20; // até onde dois tridentes de Netuno se ligam
 
 // cada zona devolve false quando acaba
 const ZONAS = {
@@ -16,6 +19,19 @@ const ZONAS = {
   },
   oleo(mundo, z, dt) {
     pulsar(mundo, z, dt, (i) => ferirInimigo(mundo, i, z.dano, { lentidao: z.lentidao, silencioso: true }));
+    return z.idade < z.duracao;
+  },
+  tridente(mundo, z, dt) {
+    z.pulso -= dt;
+    if (z.pulso > 0) return z.idade < z.duracao;
+    z.pulso = PULSO_DO_TRIDENTE;
+    const perto = alvos(mundo, z.x, z.z, z.raio);
+    for (let k = 0; k < (z.saltos ?? 2) && perto.length; k++) {
+      const [i] = perto.splice(mundo.sorte.inteiro(perto.length), 1);
+      mundo.eventos.push({ tipo: 'raio', pontos: [{ x: z.x, z: z.z }, { x: i.x, z: i.z }], evoluido: z.evoluido });
+      ferirInimigo(mundo, i, z.dano);
+    }
+    if (z.evoluido) for (const o of mundo.zonas) if (ligados(z, o)) eletrocutar(mundo, z, o);
     return z.idade < z.duracao;
   },
   barril(mundo, z) {
@@ -33,6 +49,15 @@ const ZONAS = {
     if (z.pulso <= 0) cadaNavio(mundo, () => { if (jogadorNoCirculo(mundo, z, z.raio) && ferirJogador(mundo, z.dano, z.fonte ?? 'choque')) z.pulso = PULSO_INIMIGO; });
     return z.idade < z.duracao;
   },
+  // a linha do peixe-espada: só avisa
+  mira(mundo, z) {
+    return z.idade < z.duracao;
+  },
+  // mancha do polvinho: atrasa, não fere; leva 0,7 s para cair
+  tinta(mundo, z) {
+    if (z.idade >= 0.7) cadaNavio(mundo, (j) => { if (jogadorNoCirculo(mundo, z, z.raio)) j.lento = Math.max(j.lento, 0.5); });
+    return z.idade < z.duracao;
+  },
   redemoinho(mundo, z, dt) {
     z.pulso -= dt;
     const pronto = z.pulso <= 0;
@@ -43,8 +68,16 @@ const ZONAS = {
     });
     return z.idade < z.duracao;
   },
+  // onda em anel: pega cada navio uma vez
+  anel(mundo, z) {
+    cadaNavio(mundo, (j) => {
+      if (!z.pegos.includes(j.id) && noAnel(z, j.x, j.z, j.raio * 0.6) && ferirJogador(mundo, z.dano, z.fonte)) z.pegos.push(j.id);
+    });
+    return z.idade < z.duracao;
+  },
   aviso(mundo, z) {
     if (z.idade < z.duracao) return true;
+    if (z.dano === 0) return false; // só a linha de tiro
     const faixa = z.forma === 'faixa';
     // o raio do céu fere também quem estiver embaixo
     if (z.relampago) {
@@ -55,6 +88,19 @@ const ZONAS = {
     return false;
   },
 };
+
+// os raios entre os tridentes de Netuno (a tela usa a mesma regra para desenhar)
+export const ligados = (a, b) => b.tipo === 'tridente' && b.evoluido && !b.acabou && b.autor === a.autor && a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) <= LIGACAO;
+
+function eletrocutar(mundo, a, b) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const d2 = dx * dx + dz * dz || 1;
+  for (const i of alvos(mundo, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.sqrt(d2) / 2)) {
+    const t = Math.max(0, Math.min(1, ((i.x - a.x) * dx + (i.z - a.z) * dz) / d2));
+    if (Math.hypot(i.x - a.x - dx * t, i.z - a.z - dz * t) <= i.raio + 1.5) ferirInimigo(mundo, i, a.dano * 0.7);
+  }
+}
 
 const jogadorNoCirculo = ({ jogador: j }, z, raio) => Math.hypot(j.x - z.x, j.z - z.z) <= raio + j.raio * 0.6;
 

@@ -2,6 +2,7 @@
 import { INIMIGOS } from './dados/inimigos.js';
 import { soltar } from './coleta.js';
 import { antesDeSofrer, aoAcertar, aoMatar, aoSofrer, danoExtra, vezesDoCritico } from './poderes.js';
+import { carregarPorBicho, carregarPorDano } from './furias.js';
 import { afundar, emCoop, ferirNavio, vencerJuntos } from './duelo.js';
 
 const PUXAO = 4.2;
@@ -64,6 +65,7 @@ function morrer(mundo, i, elo) {
     mundo.eventos.push({ tipo: 'chefe-morto', inimigo: i.tipo });
     if (i.final) { terminar(mundo, 'vitoria'); return; }
   }
+  carregarPorBicho(mundo, i);
   aoMatar(mundo, i, elo);
   if (dados.xp) soltar(mundo, 'xp', i.x, i.z, dados.xp);
   if (dados.chefe || i.elite) soltar(mundo, 'bau', i.x, i.z);
@@ -85,6 +87,7 @@ export function ferirJogador(mundo, dano, fonte = '') {
   j.invulneravel = mundo.config.jogador.invulneravel;
   mundo.eventos.push({ tipo: 'dano-jogador', dano: final, x: j.x, z: j.z, fonte, quem: j.id });
   aoSofrer(mundo, final);
+  carregarPorDano(mundo, final);
   if (j.vida <= 0) { mundo.algoz = fonte; terminar(mundo, 'naufragio'); }
   return true;
 }

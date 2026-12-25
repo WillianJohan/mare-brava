@@ -1,6 +1,7 @@
 // Os bichos comuns, o tentáculo e a tabela de todos os modelos. Frente em +x, raio 1, linha d'água em y = 0.
 import { THREE } from '../base.js';
 import { P, unir, esfera, cupula, bola, caixa, cone, cilindro, olho, casco, triangulos } from './pecas.js';
+import { NOVOS } from './novos.js';
 import { PIRATAS, bandeira, em, piratinha, vela } from './piratas.js';
 
 const DENTE = '#fff6dc';
@@ -227,5 +228,6 @@ export const MODELOS = {
   sereia: { criar: sereia, ritmo: 4, alto: 3.0, sombra: [1.4, 1.1] },
   canhoneira: { criar: canhoneira, ritmo: 3, alto: 3.3, sombra: [1.7, 1.2], navio: true, barra: true },
   ...PIRATAS,
+  ...NOVOS,
   tentaculo: { criar: tentaculo, ritmo: 2.4, alto: 3.9, sombra: [1.6, 1.6], contorno: true },
 };

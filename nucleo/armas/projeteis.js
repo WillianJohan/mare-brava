@@ -2,18 +2,21 @@ import { ferirInimigo, ferirJogador } from '../dano.js';
 import { aoTocarAlvo, guiar } from '../poderes.js';
 import { atrair } from '../coleta.js';
 import { cadaNavio, navioDe } from '../frota.js';
-import { VOLTA } from '../geometria.js';
-import { LIMITE_PROJETEIS, alvos, explodir, semear } from './comum.js';
+import { VOLTA, limitar } from '../geometria.js';
+import { golpear, golpearEm } from '../furias/comum.js';
+import { furiaDe } from '../dados/furias.js';
+import { LIMITE_PROJETEIS, alvos, explodir, maisPerto, semear } from './comum.js';
 
 const ALCANCE_DA_AVE = 4;
 const LENTIDAO_DA_NOTA = 1.6;
+const SALTO_DO_COCO = 14;
 
 export function passoProjeteis(mundo, dt) {
   const vivos = [];
   for (const p of mundo.projeteis) {
     p.idade += dt;
     mundo.jogador = navioDe(mundo, p.autor);
-    const mover = p.orbita ? orbitar : p.arco ? cair : voar;
+    const mover = p.orbita ? orbitar : p.arco ? cair : p.volta ? voltear : voar;
     if (mover(mundo, p, dt)) vivos.push(p);
   }
   // os inimigos criam os deles sem olhar o limite: os mais antigos saem
@@ -48,18 +51,77 @@ function orbitar(mundo, p, dt) {
   return true;
 }
 
+const VAI = 0.2; // no leme evoluído, a parte do tempo para sair e para voltar
+
+// onde o leme está em `u` (0 a 1) do caminho: uma gota que abre para um lado e volta até o navio
+function noCaminho(j, v, u) {
+  if (v.roda) {
+    const raio = v.alcance * Math.min(1, u / VAI, (1 - u) / VAI);
+    const a = v.rumo + v.lado * VOLTA * limitar((u - VAI) / (1 - 2 * VAI), 0, 1);
+    return { x: j.x + Math.cos(a) * raio, z: j.z + Math.sin(a) * raio };
+  }
+  const frente = v.alcance * Math.sin(Math.PI * u);
+  const lado = v.lado * v.alcance * 0.14 * Math.sin(VOLTA * u);
+  const c = Math.cos(v.rumo);
+  const s = Math.sin(v.rumo);
+  const k = u * u; // o ponto de partida vai escorregando até onde o navio está agora
+  return { x: v.de.x + (j.x - v.de.x) * k + c * frente - s * lado, z: v.de.z + (j.z - v.de.z) * k + s * frente + c * lado };
+}
+
+function voltear(mundo, p, dt) {
+  const j = mundo.jogador;
+  if (p.idade >= p.vida || j.afundado > 0) return false;
+  const u = p.idade / p.vida;
+  const q = noCaminho(j, p.volta, u);
+  p.vx = (q.x - p.x) / dt;
+  p.vz = (q.z - p.z) / dt;
+  p.x = q.x;
+  p.z = q.z;
+  p.rumo = Math.atan2(p.vz, p.vx);
+  // na volta todo mundo pode apanhar de novo
+  if (!p.meia && u >= 0.5) { p.meia = true; p.batidas.clear(); }
+  for (const i of alvos(mundo, p.x, p.z, p.raio)) {
+    if (p.batidas.get(i.id) > p.idade) continue;
+    p.batidas.set(i.id, p.idade + (p.volta.roda ? 0.6 : 9));
+    ferirInimigo(mundo, i, p.dano, { empurrao: p.empurrao, de: { x: i.x - p.vx, z: i.z - p.vz } });
+  }
+  return true;
+}
+
+// o coco bate e sai atrás de outro; sem outro por perto, volta a quem sobrar
+function quicar(mundo, p, i) {
+  const perto = alvos(mundo, p.x, p.z, SALTO_DO_COCO);
+  p.atingidos ??= [];
+  const outro = maisPerto(p.x, p.z, perto, new Set(p.atingidos)) ?? maisPerto(p.x, p.z, perto, new Set([i.id]));
+  if (!outro) return false;
+  if (p.atingidos.includes(outro.id)) p.atingidos = [i.id];
+  const vel = Math.hypot(p.vx, p.vz);
+  const rumo = Math.atan2(outro.z - p.z, outro.x - p.x);
+  Object.assign(p, { quiques: p.quiques - 1, vx: Math.cos(rumo) * vel, vz: Math.sin(rumo) * vel, rumo, idade: 0, vida: (SALTO_DO_COCO * 1.2) / vel });
+  return true;
+}
+
 function cair(mundo, p) {
   const a = p.arco;
   a.t = Math.min(1, p.idade / p.vida);
   p.x = a.de.x + (a.para.x - a.de.x) * a.t;
   p.z = a.de.z + (a.para.z - a.de.z) * a.t;
   if (a.t < 1) return true;
-  if (p.dono !== 'jogador') {
+  if (p.golpe) {
+    // meteoro da Fúria: estoura e deixa fogo
+    const dados = furiaDe(mundo.jogador.navio);
+    mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: 'fogo' });
+    golpearEm(mundo, dados, p.x, p.z, p.area, p.golpe, { empurrao: 5, de: p, elemento: 'fogo' });
+    semear(mundo, { tipo: 'fogo', x: p.x, z: p.z, raio: p.area * 0.75, dano: 4 + mundo.tempo / 40, duracao: dados.fogo });
+  } else if (p.dono !== 'jogador') {
     mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area });
     cadaNavio(mundo, () => { if (tocaJogador(mundo, p.x, p.z, p.area)) ferirJogador(mundo, p.dano, p.fonte ?? p.tipo); });
   } else if (p.zona) {
-    semear(mundo, { tipo: p.zona, x: p.x, z: p.z, raio: p.area, dano: p.dano, duracao: p.duracao, evoluido: p.evoluido });
-    mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: p.elemento });
+    // o tridente também fere quem está embaixo ao cravar
+    if (p.impacto) explodir(mundo, p.x, p.z, 2.2, p.impacto);
+    semear(mundo, { tipo: p.zona, x: p.x, z: p.z, raio: p.area, dano: p.dano, duracao: p.duracao, evoluido: p.evoluido, saltos: p.saltos });
+    // o tridente só mostra o baque de onde cravou, não o alcance inteiro dos raios
+    if (!p.impacto) mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: p.elemento });
   } else explodir(mundo, p.x, p.z, p.area, p.dano, { empurrao: p.empurrao, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco });
   return false;
 }
@@ -103,8 +165,10 @@ function voar(mundo, p, dt) {
     // negativo puxa para o navio; positivo empurra no sentido do tiro
     const de = p.empurrao < 0 ? mundo.jogador : { x: i.x - p.vx, z: i.z - p.vz };
     const efeito = { empurrao: p.empurrao, de, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco };
-    ferirInimigo(mundo, i, p.dano, efeito);
+    if (p.golpe) golpear(mundo, furiaDe(mundo.jogador.navio), i, p.golpe, { ...efeito, empurrao: 3 });
+    else ferirInimigo(mundo, i, p.dano, efeito);
     if (p.area) explodir(mundo, p.x, p.z, p.area, p.dano, { elemento: p.elemento, poupar: p.atingidos, eco: p.eco });
+    if (p.quiques > 0) return quicar(mundo, p, i);
     if (!aoTocarAlvo(mundo, p, i)) return false;
   }
   return true;

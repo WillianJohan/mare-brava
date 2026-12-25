@@ -5,6 +5,7 @@ import { mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
 import { navioPorId } from '../../nucleo/dados/navios.js';
 import { criarBoca } from './boca.js';
 import { construirCasco } from './cascos.js';
+import { criarLanternas } from './lanternas.js';
 import { baseVazia, cesto, construirModulo, plataforma } from './pecas-modulos.js';
 
 const VAGAS = 16;
@@ -47,6 +48,7 @@ function criarDesenho(palco, fumo) {
   const corpo = new THREE.Group();
   grupo.add(corpo);
   palco.cena.add(grupo);
+  const lanternas = criarLanternas(corpo);
 
   const vento = { value: 0 };
   const relogio = { value: 0 };
@@ -103,6 +105,7 @@ function criarDesenho(palco, fumo) {
     if (dados.luz.length) por(casco, new THREE.Mesh(juntar(dados.luz), matLuz));
     const pano = juntar(dados.pano);
     por(casco, new THREE.Mesh(pano, matPano));
+    lanternas.pendurar(dados.pendentes);
   }
 
   function mudou(j) {
@@ -257,6 +260,7 @@ function criarDesenho(palco, fumo) {
       // velas estufam com a velocidade e respiram
       vento.value = rapidez * 0.9 + Math.sin(t * 2.3) * 0.18;
       relogio.value = t;
+      lanternas.balancar(t, j.curva * Math.min(1, rapidez));
 
       relogioPecas += dt;
       for (let n = 0; n < vagas.length; n++) {

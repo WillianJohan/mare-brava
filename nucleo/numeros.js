@@ -26,7 +26,7 @@ export function numerosDoModulo(modulo, atributos) {
   if (modulo.evoluido) mudar(b, dados.evolucao.muda);
   b.dano *= atributos.dano;
   b.recarga *= atributos.recarga;
-  if (b.alcance && (dados.forma === 'bala' || dados.forma === 'lob' || dados.forma === 'raio')) b.alcance *= atributos.alcance;
+  if (b.alcance && (dados.forma === 'bala' || dados.forma === 'lob' || dados.forma === 'raio' || dados.forma === 'volta' || dados.forma === 'quique')) b.alcance *= atributos.alcance;
   if (dados.forma === 'bala') { b.velocidade *= atributos.alcance; b.perfura = (b.perfura ?? 0) + atributos.perfura; }
   // o que não tem projétil ou raio de explosão ganha alcance no lugar
   if (b.quantidade) b.quantidade += atributos.projeteis; else if (b.alcance) b.alcance *= 1 + 0.12 * atributos.projeteis;

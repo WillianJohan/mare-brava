@@ -1,6 +1,7 @@
 // Desenha mundo.inimigos: um lote por tipo, mais sombra, coroa, aura, gelo e barra de vida. A morte é dos efeitos.
 import { THREE, alturaMar, elevacao } from './base.js';
 import { MODELOS } from './bichos/comuns.js';
+import { estrelaTonta, vultoArraia } from './bichos/novos.js';
 import { criarChefes, nascer } from './bichos/chefes.js';
 import { P, unir, cone, cilindro, bola, material, lote, por, enviar, compor, tinta } from './bichos/pecas.js';
 
@@ -133,6 +134,9 @@ export function criarBichos(palco) {
   const matriz = new THREE.Matrix4();
   const cor = new THREE.Color();
   const branco = new THREE.Color(1, 1, 1);
+  const arraias = deitados(cena, vultoArraia(), { color: '#0a1c4a', opacity: 0.6 }, 1);
+  const estrelas = lote(cena, estrelaTonta(), mat, 24);
+  const pose = { y: 0, arfa: 0, rola: 0, sy: 1, lado: 1, bate: 0, esconde: '' };
   let relogio = 0;
 
   function disco(malha, x, z, rx, rz, giro, r, g, b) {
@@ -203,7 +207,7 @@ export function criarBichos(palco) {
       if (l.elite) { l.elite.malha.count = 0; l.elite.casca.count = 0; }
     }
     for (const tipo in chefes) chefes[tipo].zerar();
-    coroas.malha.count = gelos.malha.count = 0;
+    coroas.malha.count = gelos.malha.count = estrelas.malha.count = arraias.count = 0;
     sombras.count = auras.count = barras.malha.count = vultos.count = esteiras.count = 0;
   }
 
@@ -244,12 +248,23 @@ export function criarBichos(palco) {
     }
     // quem vai para o fundo da tela ergue a cara, senão a câmera só vê as costas
     if (!m.voa && !m.contorno) arfa += Math.max(0, -Math.sin(i.rumo)) * (m.navio ? 0.18 : 0.38);
-    y -= i.submerso * i.raio * (m.fundo ?? (m.contorno ? 4.2 : 2.4));
+    pose.y = y; pose.arfa = arfa; pose.rola = rola; pose.sy = sy; pose.lado = lado; pose.bate = onda; pose.esconde = '';
+    m.pose?.(i, t, pose);
+    ({ y, arfa, rola, sy, lado } = pose);
+    // por baixo d'água ou sumido: fica só a marca no mar
+    if (pose.esconde === 'vulto') { assentar(arraias, i.x, i.z, giro, R, 0.16); rastro(i.x, i.z, giro, R, 0.7, false); }
+    if (pose.esconde === 'some') aura(i.x, i.z, i.raio * (1.5 + Math.sin(t * 6 + i.id) * 0.2), i.raio * (1.5 + Math.sin(t * 6 + i.id) * 0.2), 0, 0.2, 1, 0.65);
+    if (pose.esconde) return;
+    if (i.acao !== 'salto') y -= i.submerso * i.raio * (m.fundo ?? (m.contorno ? 4.2 : 2.4));
     compor(matriz, x, y, z, giro, lado, sy, lado, arfa, rola);
     tinta(cor, i, t);
-    por(l, matriz, cor, onda);
+    por(l, matriz, cor, pose.bate);
     const elite = i.elite && l.elite;
-    if (elite && l.elite.malha.count < MAX_ELITE) por(l.elite, matriz, cor, onda);
+    if (elite && l.elite.malha.count < MAX_ELITE) por(l.elite, matriz, cor, pose.bate);
+    if (i.acao === 'tonto') {
+      compor(matriz, x, y + m.alto * R + 0.2, z, t * 6, i.raio);
+      por(estrelas, matriz, branco);
+    }
     const alto = y + m.alto * R;
     const nobre = i.elite || m.nobre;
     if (nobre) {
@@ -295,6 +310,7 @@ export function criarBichos(palco) {
       }
       enviar(coroas);
       enviar(gelos);
+      enviar(estrelas);
       enviarDiscos(sombras);
       enviarDiscos(auras);
       if (barras.malha.count) { barras.malha.instanceMatrix.needsUpdate = true; barras.vida.needsUpdate = true; }

@@ -14,6 +14,19 @@ export function P(geometria, cor, onde, { mexe = PARADO, brilho = 0 } = {}) {
   g.setAttribute('brilho', new THREE.BufferAttribute(new Float32Array(p.count).fill(brilho), 1));
   return g;
 }
+// textura sem textura: cada face um tom, pelo lugar dela
+export function manchar(geometria, forca) {
+  const p = geometria.attributes.position, c = geometria.attributes.color;
+  const passo = geometria.index ? 1 : 3;
+  for (let i = 0; i < p.count; i += passo) {
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < passo; k++) { x += p.getX(i + k) / passo; y += p.getY(i + k) / passo; z += p.getZ(i + k) / passo; }
+    const v = Math.sin(x * 12.9 + y * 78.2 + z * 37.7) * 43758.5;
+    const f = 1 + (v - Math.floor(v) - 0.6) * forca + Math.min(0, y - 0.2) * forca;
+    for (let k = 0; k < passo; k++) c.setXYZ(i + k, c.getX(i + k) * f, c.getY(i + k) * f, c.getZ(i + k) * f);
+  }
+  return geometria;
+}
 export function unir(pecas) {
   const g = mergeGeometries(pecas.flat());
   g.computeVertexNormals();

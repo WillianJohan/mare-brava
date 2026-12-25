@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { soltar } from './coleta.js';
 import { VOLTA, limitar } from './geometria.js';
 import { comNavio, navioDe, vivos } from './frota.js';
+import { carregarPorDano } from './furias.js';
 import { antesDeSofrer, aoSofrer, danoExtra, vezesDoCritico } from './poderes.js';
 import { escolherOpcao, maisRara, xpParaSubir } from './progresso.js';
 
@@ -67,7 +68,8 @@ export function rivaisEm(mundo, x, z, raio) {
 
 export function ferirNavio(mundo, j, dano, { empurrao = 0, de, elemento, lentidao, silencioso } = {}) {
   const autor = mundo.jogador;
-  if (j === autor || protegido(j) || mundo.estado !== 'jogando') return;
+  // dentro do tufão não se toca
+  if (j === autor || protegido(j) || mundo.estado !== 'jogando' || (j.furia.t >= 0 && j.navio === 'andorinha')) return;
   const critico = mundo.sorte.proximo() < autor.atributos.critico;
   const tarde = Math.max(0, mundo.tempo - DUELO.encolhe[1]) / DUELO.crescimento;
   let final = dano * danoExtra(autor) * (critico ? vezesDoCritico(autor) : 1) * DUELO.fator * (1 + tarde) * (10 / (10 + j.armadura));
@@ -87,7 +89,7 @@ export function ferirNavio(mundo, j, dano, { empurrao = 0, de, elemento, lentida
   }
   if (!silencioso) mundo.eventos.push({ tipo: 'acerto', x: j.x, z: j.z, dano: final, critico, inimigo: 'navio', alvo: j.id, quem: autor.id });
   mundo.eventos.push({ tipo: 'dano-jogador', dano: final, x: j.x, z: j.z, fonte: 'navio', quem: j.id });
-  comNavio(mundo, j, () => aoSofrer(mundo, final));
+  comNavio(mundo, j, () => { aoSofrer(mundo, final); carregarPorDano(mundo, final); });
   if (j.vida <= 0) comNavio(mundo, j, () => afundar(mundo, 'navio'));
 }
 
@@ -101,6 +103,7 @@ export function afundar(mundo, motivo) {
   j.vel = j.vx = j.vz = j.perigoMinas = 0;
   j.agressor = null;
   j.pod.ralo = null;
+  j.furia.t = -1;
   j.quedas++;
   if (emCoop(mundo)) j.afundado = Math.min(COOP.retornoMaximo, COOP.retorno + COOP.maisPorQueda * (j.quedas - 1));
   else {

@@ -11,7 +11,7 @@ const MASTIGA = 0.12;
 // casco 1 -> 1,1 (até água-viva) · casco 2 -> 1,6 (tubarão, bote, jangada) · casco 3 -> 2,15 (tartaruga, canhoneira, corsário)
 export const boca = (j) => 1.1 + (j.escala - 1) * 2.5;
 
-export const cabeNaBoca = (j, i) => !i.elite && !i.chefe && !INIMIGOS[i.tipo].indigesto && i.raio <= boca(j) + 1e-6;
+export const cabeNaBoca = (j, i) => !i.elite && !i.chefe && !INIMIGOS[i.tipo].indigesto && i.acao !== 'inchado' && i.raio <= boca(j) + 1e-6;
 
 export const naProa = (j, i) => Math.abs(diferenca(j.rumo, angulo(j, i))) <= ARCO;
 

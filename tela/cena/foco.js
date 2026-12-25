@@ -10,5 +10,5 @@ export const CORES = ['#ff4136', '#ffd60a', '#52f06a', '#c77dff']; // por id de 
 export const corDe = (id) => CORES[(id - 1) % CORES.length];
 
 // eventos que só dizem respeito ao dono
-export const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu']);
+export const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu', 'furia-pronta']);
 export const alheio = (e, mundo) => !!e.quem && e.quem !== mundo.jogador.id;

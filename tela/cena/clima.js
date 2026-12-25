@@ -2,13 +2,13 @@
 import { foco } from './foco.js';
 import { THREE, toon, peca, juntar, alturaMar, definirRelevo, ONDAS } from './base.js';
 import { criarLote } from './efeitos/lote.js';
+import { hora, marcarHora } from './hora.js';
 
 // o mar lê daqui o quanto o céu está fechado
 export const ceu = { chuva: 0, tormenta: 0, clarao: 0 };
 
 const TAU = Math.PI * 2;
 const cor = (c) => new THREE.Color(c);
-const SOL = { fundo: cor('#8fdcf0'), ceu: cor('#ffffff'), chao: cor('#3b7fa8'), sol: cor('#fff0cf'), hemi: 1.6, forca: 2.4 };
 const CHUVA = { fundo: cor('#6f93ab'), ceu: cor('#cfe0f0'), chao: cor('#35607f'), sol: cor('#dbe6f2'), hemi: 1.45, forca: 1.5 };
 const TORMENTA = { fundo: cor('#252e4d'), ceu: cor('#9aa4d4'), chao: cor('#1f2d52'), sol: cor('#9facea'), hemi: 1.2, forca: 0.8 };
 
@@ -401,8 +401,8 @@ export function criarClima(palco) {
     }
   }
 
-  const misturar = (alvo, chave, a, b) => alvo.copy(SOL[chave]).lerp(CHUVA[chave], a).lerp(TORMENTA[chave], b);
-  let aplicado = false;
+  // o céu limpo é o da hora do dia; o tempo fechado se mistura por cima
+  const misturar = (alvo, chave, limpo, a, b) => alvo.copy(hora[limpo]).lerp(CHUVA[chave], a).lerp(TORMENTA[chave], b);
 
   function atualizar(mundo, dt, t) {
     uT.value = t;
@@ -428,19 +428,16 @@ export function criarClima(palco) {
     }
     relampagos.fechar();
 
-    // mexe no céu e nas luzes só quando há tempo fechado (e uma última vez para voltar ao sol)
-    if (a || b || ceu.clarao || aplicado) {
-      aplicado = !!(a || b || ceu.clarao);
-      misturar(cena.fog.color, 'fundo', a, b);
-      cena.background.copy(cena.fog.color);
-      misturar(hemi.color, 'ceu', a, b);
-      misturar(hemi.groundColor, 'chao', a, b);
-      misturar(sol.color, 'sol', a, b);
-      const entre = (chave) => (SOL[chave] + (CHUVA[chave] - SOL[chave]) * a) * (1 - b) + TORMENTA[chave] * b;
-      hemi.intensity = entre('hemi') + ceu.clarao * 1.6;
-      sol.intensity = entre('forca') + ceu.clarao * 1.2;
-      uLuz.value = 1 - 0.12 * a - 0.32 * b;
-    }
+    marcarHora(mundo.tempo);
+    misturar(cena.fog.color, 'fundo', 'fundo', a, b);
+    cena.background.copy(cena.fog.color);
+    misturar(hemi.color, 'ceu', 'ceu', a, b);
+    misturar(hemi.groundColor, 'chao', 'chao', a, b);
+    misturar(sol.color, 'sol', 'luz', a, b);
+    const entre = (chave) => (hora[chave] + (CHUVA[chave] - hora[chave]) * a) * (1 - b) + TORMENTA[chave] * b;
+    hemi.intensity = entre('hemi') + ceu.clarao * 1.6;
+    sol.intensity = entre('forca') + ceu.clarao * 1.2;
+    uLuz.value = 1 - 0.12 * a - 0.32 * b - 0.3 * hora.noite;
 
     chuva.malha.visible = a > 0.02;
     if (chuva.malha.visible) {
@@ -481,7 +478,6 @@ export function criarClima(palco) {
       for (const o of vagas) { o.id = null; o.viva = false; o.some = 0; o.corpo.visible = o.faixa.visible = false; }
       for (const q of raios) q.idade = 9;
       ceu.chuva = ceu.tormenta = ceu.clarao = 0;
-      aplicado = true;
       for (const l of [espumas, borrifos, nuvens, relampagos]) { l.limpar(); l.fechar(); }
       chuva.malha.visible = false;
     },

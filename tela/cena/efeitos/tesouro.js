@@ -146,7 +146,7 @@ export function criarTesouro(palco) {
   const bandeira = new THREE.Mesh(geometriaBandeira(), toon({ emissive: '#14101c' }));
   bandeira.position.set(-3.5, TOPO + 6.6, -2.2);
   grupo.add(itens, bandeira);
-  const facho = new THREE.Mesh(geometriaFacho(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const facho = new THREE.Mesh(geometriaFacho(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   facho.renderOrder = 7;
   const anel = new THREE.Mesh(new THREE.RingGeometry(0.001, 1, 96, 14).rotateX(-Math.PI / 2), materialAnel(uT));
   anel.renderOrder = 0;

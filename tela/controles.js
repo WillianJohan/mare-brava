@@ -1,15 +1,17 @@
-// Toque, teclado e mouse viram uma direção só: { x, z }, de -1 a 1. Não há botão de ataque: o navio briga sozinho.
+// Toque, teclado e mouse viram uma direção só: { x, z }, de -1 a 1. O navio briga sozinho; o único botão é o da
+// Fúria, que no teclado é o espaço.
 const TECLAS = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
 };
 const ALCANCE = 55; // pixels do centro do direcional até a força máxima
 
-export function criarControles(canvas) {
+export function criarControles(canvas, furia = () => false) {
   const apertadas = new Set();
   const dedo = { id: null, origem: null, atual: null };
 
   addEventListener('keydown', (e) => { if (TECLAS[e.code] && !e.ctrlKey && !e.metaKey) { apertadas.add(e.code); e.preventDefault(); } });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && furia()) e.preventDefault(); });
   addEventListener('keyup', (e) => apertadas.delete(e.code));
   // a tecla solta fora da janela não avisa: sem isto o navio seguiria sozinho
   addEventListener('blur', () => apertadas.clear());

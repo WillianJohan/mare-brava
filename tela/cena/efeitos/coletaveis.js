@@ -67,7 +67,7 @@ export function criarColetaveis(palco, tempo) {
   const tom = new Float32Array(tubo.attributes.position.count * 4);
   for (let i = 0; i < tubo.attributes.position.count; i++) tom.set([OURO.r, OURO.g, OURO.b, tubo.attributes.position.getY(i) < 0.5 ? 0.7 : 0], i * 4);
   tubo.setAttribute('color', new THREE.BufferAttribute(tom, 4));
-  const fachos = criarLote(cena, tubo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 12, { ordem: 6 });
+  const fachos = criarLote(cena, tubo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 12, { ordem: 6 });
   const chao = criarMarcas(cena, tempo, 50, { ordem: 2, gomos: 6 });
   const lotes = [perolas, brilhos, ...Object.values(especiais), fachos, chao];
 

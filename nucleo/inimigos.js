@@ -307,7 +307,7 @@ export function passoInimigos(mundo, dt) {
         i.rumo = Math.atan2(j.z - p.z, j.x - p.x);
       }
       // separação barata, meio bando por passo
-      if (!dados.voa && !i.chefe && (i.id & 1) === par && i.submerso < 0.5) {
+      if (!dados.voa && !i.chefe && !i.intangivel && (i.id & 1) === par && i.submerso < 0.5) {
         for (const o of inimigosEm(mundo, i.x, i.z, i.raio)) {
           if (o === i || INIMIGOS[o.tipo].voa) continue;
           const dx = i.x - o.x;
@@ -317,7 +317,7 @@ export function passoInimigos(mundo, dt) {
           if (sobra > 0) { i.x += (dx / d) * sobra; i.z += (dz / d) * sobra; }
         }
       }
-      if (!dados.voa && i.submerso < 0.5 && !(i.chefe && (i.acao === 'investida' || i.acao === 'salto' || i.acao === 'mordida'))) empurrarParaFora(mundo, i);
+      if (!dados.voa && !dados.atravessa && i.acao !== 'salto' && i.submerso < 0.5 && !(i.chefe && (i.acao === 'investida' || i.acao === 'mordida'))) empurrarParaFora(mundo, i);
       const longe = Math.hypot(i.x, i.z);
       if (longe > borda - 3) { i.x *= (borda - 3) / longe; i.z *= (borda - 3) / longe; }
     }

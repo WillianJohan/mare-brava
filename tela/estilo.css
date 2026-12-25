@@ -104,6 +104,7 @@ button:disabled { opacity: .55; cursor: default; }
 #minas b { padding: 10px 24px; font-size: 26px; background: #e02a1c; border: 4px solid var(--ouro); border-radius: 16px; box-shadow: 0 0 0 3px var(--tinta), 0 8px 0 3px #0005; animation: pulsar .4s ease-in-out infinite alternate; }
 .vinheta { position: absolute; inset: 0; opacity: 0; }
 .vinheta.minas { background: radial-gradient(ellipse at center, #0000 38%, #e0201099 78%, #b00000 100%); transition: opacity .2s; }
+.vinheta.furia { background: radial-gradient(ellipse at center, #0000 48%, #1b1430aa 100%); }
 .vinheta.dano { background: radial-gradient(ellipse at center, #0000 50%, #e02a1ccc 100%); }
 .vinheta.fraco { background: radial-gradient(ellipse at center, #0000 62%, #d01c10aa 100%); animation: piscar 1s ease-in-out infinite alternate; }
 .seta { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; }
@@ -152,7 +153,7 @@ header h2 { color: #fff; text-shadow: 0 3px 0 var(--tinta), 2px 0 0 var(--tinta)
 header p { color: #fff; font-weight: 700; margin-top: 4px; }
 
 /* porto: o navio 3D fica na vista, o painel nunca passa por cima dele */
-body.porto { --alto: clamp(190px, calc(100dvh - 462px - var(--safe-b)), 100vw); background: #8fdcf0; }
+body.porto { --alto: clamp(190px, calc(100dvh - 484px - var(--safe-b)), 100vw); background: #8fdcf0; }
 body.porto canvas#jogo { height: min(100vw, calc(var(--alto) + 14px)); }
 #telas.porto { background: none; padding: 0; }
 .tela-porto { flex: 1 0 auto; display: grid; grid-template-rows: var(--alto) minmax(min-content, 1fr); grid-template-columns: minmax(0, 1fr); }
@@ -445,13 +446,13 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
   .no-duelo .carga { max-width: 270px; }
 }
 @media (orientation: portrait) and (max-height: 700px) {
-  body.porto { --alto: clamp(160px, calc(100dvh - 520px - var(--safe-b)), 100vw); }
+  body.porto { --alto: clamp(160px, calc(100dvh - 542px - var(--safe-b)), 100vw); }
   .sala { gap: 7px; padding-block: 14px; }
   .sala .brasao { display: none; }
   .codigo { font-size: 32px; }
 }
 @media (orientation: portrait) and (min-height: 701px) {
-  body.porto { --alto: clamp(190px, calc(100dvh - 536px - var(--safe-b)), 100vw); }
+  body.porto { --alto: clamp(190px, calc(100dvh - 558px - var(--safe-b)), 100vw); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .quadro .dica-modo { display: none; }
@@ -467,3 +468,17 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
   .selo-carta { justify-self: center; }
   .carta .casco { margin: 14px auto 0; }
 }
+
+/* a Fúria: anel que enche, pulsa e brilha quando pronta; vazia, o dedo passa por ela e pilota */
+#furia {
+  --carga: 0%; position: absolute; z-index: 4; right: calc(var(--safe-r) + 16px); bottom: calc(var(--safe-b) + 22px); width: 86px; height: 86px; padding: 0;
+  display: grid; place-content: center; justify-items: center; border-radius: 50%; color: #fff; border: 3px solid var(--tinta); touch-action: none; pointer-events: none;
+  background: radial-gradient(circle, #16364fd0 0 56%, #0000 57%), conic-gradient(var(--ouro) var(--carga), #0b1f30b0 0);
+}
+#furia b { font-size: 30px; line-height: 1; filter: grayscale(.8) opacity(.75); }
+#furia small { font-size: 11px; font-weight: 900; letter-spacing: 1px; line-height: 1.2; }
+#furia.pronta { pointer-events: auto; color: var(--tinta); background: radial-gradient(circle at 50% 35%, #fff7c2, var(--ouro) 55%, #ff8a1c); box-shadow: 0 0 0 4px #fff, 0 0 22px 8px var(--ouro); animation: chamar .45s ease-in-out infinite alternate; }
+#furia.pronta b { font-size: 38px; filter: none; }
+#furia-dica { position: absolute; z-index: 4; right: calc(var(--safe-r) + 112px); bottom: calc(var(--safe-b) + 40px); max-width: calc(100% - 140px); padding: 8px 14px; font-size: 15px; font-weight: 900; color: var(--tinta); background: var(--papel); border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 0 4px 0 #0006; }
+.linha-furia { font-size: 12.5px; font-weight: 700; line-height: 1.25; color: var(--madeira); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linha-furia b { color: var(--tinta); }

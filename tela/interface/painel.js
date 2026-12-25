@@ -2,12 +2,12 @@
 import { maiorPresa } from '../../nucleo/boca.js';
 import { CONFIG } from '../../nucleo/config.js';
 import { ROTEIRO } from '../../nucleo/dados/roteiro.js';
-import { ABERTURA, ADIANTE, ALTURA, RECUO, distanciaDaCamera } from '../cena/enquadre.js';
 import { INIMIGOS } from '../../nucleo/dados/inimigos.js';
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { xpParaSubir } from '../../nucleo/progresso.js';
 import { LUGAR, cascoDoNavio } from './carga.js';
 import { el, relogio } from './comum.js';
+import { criarBotaoFuria } from './furia.js';
 import { DUELO } from '../../nucleo/duelo.js';
 import { PESSOAIS, alheio, corDe, ehCoop, foco } from '../cena/foco.js';
 import { criarHudDuelo, nomeDe } from './duelo.js';
@@ -38,6 +38,7 @@ export function criarPainel(acoes) {
     return m;
   });
   const duelo = criarHudDuelo(acoes.naTela);
+  const furia = criarBotaoFuria(() => acoes.furia());
   const abates = el('b');
   const botaoSom = el('button', { type: 'button', class: 'redondo', ao: () => { acoes.som.alternar(); somMudou(); botaoSom.blur(); } });
   const botaoPausa = el('button', { type: 'button', class: 'redondo pausa', 'aria-label': 'Pausar', ao: () => { botaoPausa.blur(); acoes.pausar(); } });
@@ -73,7 +74,7 @@ export function criarPainel(acoes) {
     el('div', { class: 'abates' }, duelo.vidas, '💀 ', abates),
     carga, duelo.placar,
     chefe, avisos);
-  raiz.replaceChildren(vinhetaMinas, vinhetaFraco, vinhetaDano, duelo.etiquetas, hud, duelo.faixa, minas, ...setas.map((s) => s.no), direcional);
+  raiz.replaceChildren(vinhetaMinas, vinhetaFraco, vinhetaDano, duelo.etiquetas, hud, duelo.faixa, minas, ...setas.map((s) => s.no), direcional, ...furia.nos);
   raiz.hidden = true;
 
   function somMudou() {
@@ -120,18 +121,7 @@ export function criarPainel(acoes) {
     if (mudou('carga', chave)) encaixes.replaceChildren(cascoDoNavio(j, { altura: innerHeight < 500 ? 96 : 112, bolinha: 25 }));
   }
 
-  // projeta um ponto do mar com a mesma câmera de cena/base.js; devolve -1..1 quando está à vista
-  function ondeEsta(j, p) {
-    const aspecto = innerWidth / innerHeight;
-    const zoom = distanciaDaCamera(j.escala, aspecto);
-    const dx = p.x - (j.x + j.vx * ADIANTE);
-    const dz = p.z - (j.z + j.vz * ADIANTE) - zoom * RECUO;
-    const altura = -zoom * ALTURA;
-    const fundo = Math.max(1, -altura * ALTURA - dz * RECUO);
-    const t = Math.tan((ABERTURA * Math.PI) / 360);
-    return { x: dx / (fundo * t * aspecto), y: (altura * RECUO - dz * ALTURA) / (fundo * t) };
-  }
-
+  const vista = { x: 0, y: 0 };
   function apontar(mundo) {
     const alvos = [];
     for (const c of mundo.inimigos) if (c.chefe || c.premio) alvos.push({ p: c, icone: c.chefe ? '☠️' : '🎯', tipo: 'chefe' });
@@ -153,9 +143,11 @@ export function criarPainel(acoes) {
     const caixa = (no, pai) => ({ e: hud.offsetLeft + (pai?.offsetLeft ?? 0) + no.offsetLeft, c: hud.offsetTop + (pai?.offsetTop ?? 0) + no.offsetTop, l: no.offsetWidth, a: no.offsetHeight });
     const caixas = [onda, aviso, tesouro].filter((no) => !no.hidden && no.offsetWidth && (no !== aviso || no.classList.contains('visivel'))).map((no) => caixa(no, avisos));
     if (deitado) caixas.unshift(caixa(encaixes));
+    const b = furia.botao;
+    if (!b.hidden) caixas.push({ e: b.offsetLeft, c: b.offsetTop, l: b.offsetWidth, a: b.offsetHeight });
     setas.forEach((seta, k) => {
       const alvo = alvos[k];
-      const n = alvo && ondeEsta(olho, alvo.p);
+      const n = alvo && acoes.naVista(alvo.p.x, alvo.p.z, vista);
       const fora = !!n && (Math.abs(n.x) > 0.96 || Math.abs(n.y) > 0.96);
       esconder(seta.no, !fora);
       if (!fora) return;
@@ -170,7 +162,7 @@ export function criarPainel(acoes) {
         if (x < q.e - 24 || x > q.e + q.l + 24 || y < q.c - 24 || y > q.c + q.a + 24) continue;
         const lado = x < largura / 2 ? q.e - 26 : q.e + q.l + 26;
         if (lado >= 24 && lado <= largura - 24) x = Math.round(lado);
-        else y = Math.round(q.c + q.a + 26);
+        else y = Math.round(q.c + q.a + 26 > altura - 24 ? q.c - 26 : q.c + q.a + 26);
       }
       // duas setas na mesma direção não se cobrem
       while (postas.some((p) => Math.abs(p.x - x) < 44 && Math.abs(p.y - y) < 44)) y += 46;
@@ -233,6 +225,7 @@ export function criarPainel(acoes) {
   function recomecar(mundo) {
     mundoAtual = mundo;
     resta = 0;
+    furia.recomecar();
     guardado = null;
     ultimoDano = -1;
     climaAntes = '';
@@ -275,6 +268,7 @@ export function criarPainel(acoes) {
       if (mudou('marcos', passados)) (versus(mundo) ? pontosDuelo : marcos).forEach((m, i) => m.classList.toggle('passado', i < passados));
       texto(abates, String(mundo.abates));
       encaixar(j);
+      furia.atualizar(mundo, parado ? 0 : dt);
       // com dois chefes, a barra é do mais próximo
       let c = null;
       for (const i of mundo.inimigos) if (i.chefe && (!c || Math.hypot(i.x - j.x, i.z - j.z) < Math.hypot(c.x - j.x, c.z - j.z))) c = i;
@@ -308,6 +302,7 @@ export function criarPainel(acoes) {
         const quem = versus(mundo) && e.tipo === 'tesouro-conquistado' ? mundo.tesouro?.quem : 0;
         if (quem && quem !== mundo.jogador.id) return avisar(`${nomeDe(mundo, quem)} levou o tesouro`, 'Vá atrás do saque', 'perigo', 3);
       }
+      furia.reagir(e, mundo);
       const nome = () => INIMIGOS[e.inimigo]?.nome ?? 'Inimigo';
       if (e.tipo === 'onda') avisar(e.texto);
       else if (e.tipo === 'elite-chegou') avisar('Elite à vista!', nome(), 'perigo', 2);

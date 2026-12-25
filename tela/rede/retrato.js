@@ -1,5 +1,6 @@
 // Empacota o mundo do anfitrião e remonta no convidado. Puro (roda no Node), sem ligação nenhuma.
 // A ligação entrega tudo e em ordem, então o que não muda (tipo, raio, velocidade de um tiro) vai uma vez só.
+import { raioDe } from '../../nucleo/dados/inimigos.js';
 import { instalar, recalcular } from '../../nucleo/progresso.js';
 import { VOLTA, limitar } from '../../nucleo/geometria.js';
 
@@ -13,9 +14,9 @@ const aparar = (lista) => { while (lista.length && !lista.at(-1)) lista.pop(); r
 const perto = (j, o, folga = 0) => Math.abs(o.x - j.x) <= ALCANCE + folga && Math.abs(o.z - j.z) <= ALCANCE + folga && Math.hypot(o.x - j.x, o.z - j.z) <= ALCANCE + folga;
 
 // ---------- eventos ----------
-const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu']);
+const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu', 'furia-pronta']);
 // só enfeite e barulho no lugar: longe da vista não precisa ir
-const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'bolha-estourou', 'engoliu']);
+const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'bolha-estourou', 'engoliu', 'pancada', 'implosao']);
 
 // de onde o dono do navio olha: eliminado, ele assiste a quem sobrou
 export const olhos = (mundo, j) => (j.vidas > 0 ? [j] : [j, ...mundo.jogadores.filter((o) => o !== j && o.vidas > 0)]);
@@ -87,8 +88,14 @@ const ficha = (j) => [j.id, j.nome, j.navio, j.estagio, j.nivel, j.vidas, j.pode
 const noAr = ({ bolha = 0, escudo = 0, furioso = 0, ralo }) => aparar([Math.ceil(bolha), Math.round(escudo), +(furioso > 0), ralo ? [r2(ralo.x), r2(ralo.z), r2(ralo.resta)] : 0]);
 const lerNoAr = ([bolha = 0, escudo = 0, furioso = 0, ralo] = []) => ({ bolha, escudo, furioso, ralo: ralo ? { x: ralo[0], z: ralo[1], resta: ralo[2] } : null });
 
+// carga e, com o golpe no ar, há quanto tempo, de onde e para onde
+// nunca arredonda para cheia: o botão acenderia sem o golpe estar pronto
+const cheia = (f) => Math.floor(f.carga * 100) / 100;
+const furiaNoAr = (f) => (f.t < 0 ? [cheia(f)] : [cheia(f), r2(f.t), r2(f.x), r2(f.z), r2(f.rumo)]);
+const lerFuria = ([carga = 0, t = -1, x = 0, z = 0, rumo = 0] = []) => ({ carga, t, x, z, rumo });
+
 const navio = (j) => [j.id, r2(j.x), r2(j.z), r2(j.rumo), r2(j.vel), r2(j.vx), r2(j.vz), r2(j.curva), r2(j.vida), r2(j.invulneravel),
-  r2(j.vento), r2(j.lento), r2(j.protegido), Number.isFinite(j.afundado) ? r2(j.afundado) : -1, j.vidas, j.afundou, +j.saiu, +(j.opcoes.length > 0), j.abates, Math.round(j.danoCausado), noAr(j.pod)];
+  r2(j.vento), r2(j.lento), r2(j.protegido), Number.isFinite(j.afundado) ? r2(j.afundado) : -1, j.vidas, j.afundou, +j.saiu, +(j.opcoes.length > 0), j.abates, Math.round(j.danoCausado), noAr(j.pod), furiaNoAr(j.furia)];
 
 // inimigo é o grosso do retrato: id, posição e rumo vão como diferença do anterior (inteiros em cm e centirradianos)
 function inimigo(i, antes, idAnterior) {
@@ -158,7 +165,7 @@ export function criarEmissor(id) {
     });
 
     const [p, px] = diferencas(tiros, mundo.projeteis.filter((o) => aVista(o) || (o.arco && aVista(o.arco.para))),
-      (o) => (o.orbita ? `${o.orbita.quantidade},${o.giro},${o.distancia},${o.evoluido}` : o.arco ? '' : Math.round(o.rumo * 8)), projetil) /* tiro que faz curva ou pula vai de novo */;
+      (o) => (o.orbita ? `${o.orbita.quantidade},${o.giro},${o.distancia},${o.evoluido}` : o.arco ? '' : o.volta ? `${Math.round(o.vx / 3)},${Math.round(o.vz / 3)}` : `${Math.round(o.rumo * 8)},${o.quiques ?? ''}`), projetil) /* tiro que faz curva ou pula vai de novo */;
     const [z, zx] = diferencas(zonas, mundo.zonas.filter((o) => !o.acabou && aVista(o, Math.max(o.raio, o.comprimento / 2))),
       (o) => `${o.tipo},${o.duracao}`, zona);
     const perolas = mundo.coletaveis.filter((o) => o.tipo === 'bau' || aVista(o));
@@ -198,8 +205,8 @@ function aplicarFicha(mundo, [id, nome, navioId, estagio, nivel, vidas, poderes,
   }
 }
 
-export const lerNavio = ([id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado, vidas, afundou, saiu, escolhendo, abates, danoCausado, pod]) =>
-  ({ id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado: afundado < 0 ? Infinity : afundado, vidas, afundou, saiu: !!saiu, escolhendo: !!escolhendo, abates, danoCausado, pod: lerNoAr(pod) });
+export const lerNavio = ([id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado, vidas, afundou, saiu, escolhendo, abates, danoCausado, pod, furia]) =>
+  ({ id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado: afundado < 0 ? Infinity : afundado, vidas, afundou, saiu: !!saiu, escolhendo: !!escolhendo, abates, danoCausado, pod: lerNoAr(pod), furia: lerFuria(furia) });
 
 // chamado na ordem de chegada: desfaz as diferenças e deixa a interpolação com mapas à mão
 function criarLeitor() {
@@ -288,6 +295,7 @@ export function criarReceptor(mundo, eu) {
         x: d.x, z: d.z, rumo: d.rumo, aviso: d.aviso, submerso: d.submerso, salto: d.salto, acao: d.acao, vida: i.vidaMax * (1 - d.dano),
         piscar: d.bits & 1 ? 0.12 : 0, gelo: d.bits & 2 ? 1 : 0, fogo: d.bits & 4 ? 1 : 0, intangivel: !!(d.bits & 8),
       });
+      if (i.tipo === 'baiacu') i.raio = raioDe(i);
       return [i];
     });
     for (const id of inimigos.keys()) if (!presentes.has(id)) inimigos.delete(id);
@@ -385,6 +393,7 @@ export function criarReceptor(mundo, eu) {
     // o que anda sozinho entre um retrato e outro
     avancar(dt) {
       for (const i of mundo.inimigos) { i.idade += dt; i.piscar = Math.max(0, i.piscar - dt); }
+      for (const j of mundo.jogadores) if (j.furia.t >= 0) j.furia.t += dt;
       for (const c of mundo.coletaveis) c.idade += dt;
       for (const z of mundo.zonas) z.idade = Math.min(z.duracao, z.idade + dt);
       let venceu = false;

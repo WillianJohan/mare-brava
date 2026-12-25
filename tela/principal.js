@@ -1,11 +1,13 @@
 // Junta tudo: laço do jogo, eventos e troca de telas.
 import { criarMundo, passo } from '../nucleo/mundo.js';
+import { soltarFuria } from '../nucleo/furias.js';
 import { escolherOpcao, trocarOpcoes } from '../nucleo/progresso.js';
 import { criarPalco } from './cena/base.js';
 import { criarBichos } from './cena/bichos.js';
 import { criarCenario } from './cena/cenario.js';
 import { criarClima } from './cena/clima.js';
 import { criarEfeitos } from './cena/efeitos.js';
+import { criarFurias } from './cena/furias/index.js';
 import { PESSOAIS, alheio, ehCoop, foco, seguido, seguir } from './cena/foco.js';
 import { criarMar } from './cena/mar.js';
 import { criarNavio } from './cena/navio.js';
@@ -20,9 +22,9 @@ const PASSO = 1 / 60;
 const PARADO = { x: 0, z: 0 };
 const canvas = document.getElementById('jogo');
 const palco = criarPalco(canvas);
-const controles = criarControles(canvas);
+const controles = criarControles(canvas, soltarAFuria);
 const som = criarSom();
-const partes = [criarClima, criarMar, criarCenario, criarNavio, criarBichos, criarTiros, criarPoderes, criarEfeitos].map((criar) => criar(palco));
+const partes = [criarClima, criarMar, criarCenario, criarNavio, criarBichos, criarTiros, criarPoderes, criarFurias, criarEfeitos].map((criar) => criar(palco));
 
 let nome = ler('nome', '');
 // cada nome tem os seus recordes, mesmo dividindo o aparelho
@@ -61,7 +63,15 @@ function continuar() {
   modo = 'jogando';
 }
 
+// false quando não é hora: o espaço segue valendo para o resto
+function soltarAFuria() {
+  if (tela.aberta()) return false;
+  if (modo === 'duelo') return sessao.furia();
+  return modo === 'jogando' && soltarFuria(mundo);
+}
+
 const tela = criarInterface({
+  furia: soltarAFuria,
   // o porto mostra o navio escolhido na própria cena 3D
   verNavio(id) { guardar('navio', id); trocarMundo(id); },
   armar(id, arma) {
@@ -98,6 +108,7 @@ const tela = criarInterface({
   revanche() { sessao.novaPartida(); },
   sairDaSala,
   naTela: (x, y, z, saida) => palco.naTela(x, y, z, saida),
+  naVista: (x, z, saida) => palco.naVista(x, z, saida),
   sair: () => abrirPorto(mundo.jogador.navio),
   som: { ligado: som.ligado, alternar: som.alternar },
 });
@@ -282,6 +293,7 @@ function terminar() {
 function tratarEventos() {
   for (const e of mundo.eventos.splice(0)) {
     som.tocar(e, mundo);
+    palco.evento(e, mundo); // antes das partes: o tremor delas pesa pela distância deste
     for (const p of partes) p.reagir(e, mundo);
     tela.reagir(e, mundo);
     // no duelo as cartas e o fim são lidos do mundo (vigiarDuelo), e o recorde solo não muda
@@ -324,8 +336,8 @@ function quadro(agora) {
   palco.erguer(modo === 'duelo' && tela.qual() === 'escolha' && innerHeight > innerWidth ? 0.22 : 0);
   const jogando = modo === 'jogando' || (modo === 'duelo' && !tela.aberta());
   const chefe = sessao?.parada ? sessao.jogadores.find((j) => j.id === 1)?.nome ?? '' : '';
+  palco.enquadrar(mundo, dt);
   tela.atualizar(mundo, dt, jogando ? controles.direcional() : null, chefe);
-  palco.enquadrar(mundo, dt, t);
   for (const p of partes) p.atualizar(mundo, dt, t);
   palco.desenhar();
 }

@@ -1,5 +1,6 @@
 // A apresentação de um navio, igual no porto e na sala: o que ele faz, com que arma começa, os números e os encaixes.
 import { CONFIG } from '../../nucleo/config.js';
+import { furiaDe } from '../../nucleo/dados/furias.js';
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { NAVIOS, armaValida, armasDe, navioPorId, vagaDaArma } from '../../nucleo/dados/navios.js';
 import { casco } from './casco.js';
@@ -50,6 +51,7 @@ export function criarVitrine({ mudar, armar }) {
           el('div', { class: 'pontos' }, NAVIOS.map((m) => el('i', m === n ? { class: 'atual' } : {})))),
         el('button', { type: 'button', class: 'redondo', 'aria-label': 'Próximo navio', ao: () => mudar(1) }, '›')),
       el('p', { class: 'texto-navio' }, n.texto),
+      el('p', { class: 'linha-furia' }, el('b', {}, `${furiaDe(id).icone} ${furiaDe(id).nome}`), ` ${furiaDe(id).texto}`),
       el('button', { type: 'button', class: `arma-inicial tipo-${arma.encaixe}`, 'aria-expanded': String(aberto), ao: abrir },
         el('span', { class: 'figura' }, arma.icone),
         el('span', { class: 'corpo' }, el('b', {}, arma.nome), el('span', {}, arma.texto)),

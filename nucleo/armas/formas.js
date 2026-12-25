@@ -145,17 +145,70 @@ function lob(ctx, dt) {
     for (let k = 0; k < quantos; k++) {
       // os extras caem em volta do primeiro
       const a = giro + (k * VOLTA) / Math.max(1, quantos - 1);
-      const fora = k ? n.area * 1.1 : 0;
+      const fora = k ? n.area * (dados.triangulo ? 0.9 : 1.1) : 0;
       const para = { x: centro.x + Math.cos(a) * fora, z: centro.z + Math.sin(a) * fora };
       const distancia = Math.hypot(para.x - o.x, para.z - o.z);
       const tempo = Math.max(0.4, distancia / n.velocidade) + k * 0.08;
       disparar(mundo, {
         tipo: dados.projetil, x: o.x, z: o.z, rumo: Math.atan2(para.z - o.z, para.x - o.x), dano: n.dano, vida: tempo,
-        area: n.area, empurrao: n.empurrao ?? 0, elemento: n.elemento, duracao: n.duracao ?? 0, zona: dados.zona,
+        area: n.area, empurrao: n.empurrao ?? 0, elemento: n.elemento, duracao: n.duracao ?? 0, zona: dados.zona, saltos: n.saltos, impacto: (dados.impacto ?? 0) * n.dano,
         evoluido: modulo.evoluido, arco: { de: { x: o.x, z: o.z }, para, t: 0, altura: 3 + distancia * 0.22 },
       });
     }
     avisarTiro(ctx, o, Math.atan2(centro.z - o.z, centro.x - o.x));
+    return true;
+  });
+}
+
+// --- volta ---
+
+const RAIO_DO_LEME = 5.5; // duas cartas aumentam o leme: sem teto ele tomaria a tela
+
+// o leme sai, faz a curva e volta; quem o move é passoProjeteis
+function volta(ctx, dt) {
+  const { mundo, encaixe, modulo, n, dados } = ctx;
+  recarregar(ctx, dt, () => {
+    const o = noMundo(mundo.jogador, encaixe.local);
+    const mira = mirar(ctx, o);
+    if (!mira) return false;
+    const rumo = Math.atan2(mira.alvo.z - o.z, mira.alvo.x - o.x);
+    const quantos = n.quantidade ?? 1;
+    const roda = modulo.evoluido;
+    for (let k = 0; k < quantos; k++) {
+      const giro = rumo + (roda ? (k * VOLTA) / quantos : (k - (quantos - 1) / 2) * 0.55);
+      const caminho = roda ? n.alcance * (VOLTA * 0.6 + 2) : n.alcance * 2.4;
+      disparar(mundo, {
+        tipo: dados.projetil, x: o.x, z: o.z, rumo: giro, dano: n.dano, raio: Math.min(RAIO_DO_LEME, n.area * mundo.jogador.atributos.tamanho), vida: caminho / n.velocidade,
+        empurrao: n.empurrao ?? 0, evoluido: modulo.evoluido, batidas: new Map(), meia: false,
+        volta: { de: { x: o.x, z: o.z }, rumo: giro, alcance: roda ? n.alcance * 0.65 : n.alcance, lado: encaixe.angulo < 0 ? -1 : 1, roda },
+      });
+    }
+    avisarTiro(ctx, o, rumo);
+    return true;
+  });
+}
+
+// --- quique ---
+
+function quique(ctx, dt) {
+  const { mundo, encaixe, modulo, n, dados } = ctx;
+  recarregar(ctx, dt, () => {
+    const o = noMundo(mundo.jogador, encaixe.local);
+    const perto = alvos(mundo, o.x, o.z, n.alcance);
+    const marcados = new Set();
+    for (let k = 0; k < (n.quantidade ?? 1); k++) {
+      const alvo = maisPerto(o.x, o.z, perto, marcados) ?? maisPerto(o.x, o.z, perto);
+      if (!alvo) return false;
+      marcados.add(alvo.id);
+      const ponto = prever(o, alvo, n.velocidade);
+      const rumo = Math.atan2(ponto.z - o.z, ponto.x - o.x) + (k ? mundo.sorte.entre(-0.15, 0.15) : 0);
+      disparar(mundo, {
+        tipo: dados.projetil, x: o.x, z: o.z, rumo, vx: Math.cos(rumo) * n.velocidade, vz: Math.sin(rumo) * n.velocidade, dano: n.dano,
+        raio: 0.55 * mundo.jogador.atributos.tamanho, vida: (n.alcance * 1.15) / n.velocidade, area: n.area ?? 0, empurrao: n.empurrao ?? 0,
+        evoluido: modulo.evoluido, quiques: n.saltos,
+      });
+      if (!k) avisarTiro(ctx, o, rumo);
+    }
     return true;
   });
 }
@@ -283,4 +336,4 @@ function largar(ctx, dt) {
   });
 }
 
-export const FORMAS = { bala, lob, cone, contato, raio, nova, orbita, largar };
+export const FORMAS = { bala, lob, cone, contato, raio, nova, orbita, largar, volta, quique };

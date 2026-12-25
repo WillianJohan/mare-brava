@@ -173,11 +173,47 @@ const PECAS = {
     ave(0.12, 0.45, 0.46, 0.9, 0.15);
     ave(-0.3, 0.45, -0.42, 0.85, -0.1);
   },
+  bumerangue(s, l, c) {
+    // um leme de navio pronto para sair rodando num suporte inclinado
+    s.push(cil(0.14, 0.24, 0.4, MADEIRA, { x: -0.2, y: 0.2 }), caixa(0.7, 0.12, 0.2, CLARO, { x: 0.05, y: 0.42, rz: 0.4 }));
+    const x = 0.28;
+    const y = 0.72;
+    s.push(aro(0.4, 0.075, c.leme, { x, y, rx: PI / 2 }, 14), bola(0.14, OURO, { x, y }, 1));
+    for (let k = 0; k < 8; k++) {
+      const a = (k * PI) / 4;
+      s.push(cil(0.04, 0.04, 0.62, c.leme, { x: x + Math.cos(a) * 0.31, y, z: Math.sin(a) * 0.31, rz: PI / 2, ry: -a }, 4), bola(0.07, c.pino, { x: x + Math.cos(a) * 0.62, y, z: Math.sin(a) * 0.62 }));
+    }
+    for (const z of [1, -1]) l.push(bola(0.07, '#8ff0ff', { x: x + 0.05, y: y + 0.13, z: z * 0.09 }));
+  },
+  tridente(s, l, c) {
+    s.push(cil(0.26, 0.34, 0.3, c.pedra, { y: 0.15 }, 9), aro(0.3, 0.06, OURO, { y: 0.3, rx: PI / 2 }));
+    for (const z of [1, -1]) s.push(caixa(0.14, 0.45, 0.1, MADEIRA, { x: 0.05, y: 0.5, z: z * 0.17 }));
+    // o tridente apoiado, apontando para a frente e para cima
+    s.push(cil(0.07, 0.07, 1.5, c.cabo, { x: 0.1, y: 0.78, rz: -1.15 }, 6));
+    s.push(caixa(0.14, 0.12, 0.78, c.ponta, { x: 0.82, y: 1.1 }));
+    for (const z of [-0.33, 0, 0.33]) {
+      const comprido = z ? 0.34 : 0.52;
+      s.push(cil(0.055, 0.055, comprido, c.ponta, { x: 0.82 + comprido * 0.45, y: 1.1 + comprido * 0.2, z, rz: -1.15 }, 5));
+      s.push(cone(0.1, 0.26, c.ponta, { x: 0.86 + comprido * 0.95, y: 1.12 + comprido * 0.43, z, rz: -1.15 }, 4));
+      l.push(bola(0.055, '#9ff6ff', { x: 0.92 + comprido * 1.05, y: 1.15 + comprido * 0.47, z }));
+    }
+    s.push(bola(0.1, c.cabo, { x: -0.6, y: 0.47 }));
+  },
+  coco(s, l, c) {
+    // o macaco, sentado, com um coco na mão erguida e uma pilha do lado
+    s.push(bola(0.27, c.pelo, { x: -0.1, y: 0.33, sy: 1.15 }, 1), bola(0.23, c.pelo, { x: -0.04, y: 0.79 }, 1), bola(0.15, PELE, { x: 0.12, y: 0.75, sy: 0.85 }, 1));
+    for (const z of [1, -1]) s.push(bola(0.1, c.pelo, { x: -0.08, y: 0.85, z: z * 0.23 }), bola(0.055, PELE, { x: -0.04, y: 0.85, z: z * 0.24 }), bola(0.11, c.pelo, { x: 0.15, y: 0.11, z: z * 0.19, sx: 1.5 }));
+    olhos(s, 0.19, 0.85, 0.075, 0.05);
+    s.push(tubo([[-0.3, 0.2, 0], [-0.6, 0.25, 0], [-0.66, 0.55, 0], [-0.5, 0.68, 0]], 0.055, c.pelo, 8));
+    s.push(tubo([[-0.02, 0.55, -0.2], [0.02, 0.8, -0.4], [0.02, 1.1, -0.38]], 0.065, c.pelo, 6), tubo([[-0.02, 0.52, 0.2], [0.2, 0.36, 0.32]], 0.065, c.pelo, 3));
+    s.push(bola(0.18, c.casca, { x: 0.02, y: 1.25, z: -0.38 }, 1), cil(0.29, 0.29, 0.07, c.lenco, { x: -0.04, y: 0.99 }, 9), bola(0.19, c.lenco, { x: -0.04, y: 0.99, sy: 0.7 }, 1));
+    for (const [x, y, z] of [[0.38, 0.16, 0.3], [0.45, 0.16, -0.02], [0.4, 0.16, -0.33], [0.4, 0.4, 0.13]]) s.push(bola(0.17, c.casca, { x, y, z }, 1), bola(0.035, ESCURO, { x: x + 0.14, y: y + 0.07, z }));
+  },
 };
 function cristal(r, cor, x, y, z) { return bola(r, cor, { x, y, z, sy: 1.7 }, 0); }
 
-const NORMAL = { bronze: '#d98b3a', chifre: '#ffe0a0', arco: '#4f8f5a', ponta: '#dfe8f5', dragao: '#4cae4f', fogo: '#ff8a1f', ferro: FERRO, carreta: '#c9552e', aro: OURO, latao: '#e0a640', tunica: '#4f9e4a', capuz: '#2f7a46', jarro: '#d97a45', barril: '#d9602f', tonel: '#59486e', mina: '#4a4560', espinho: '#cfd6e6', ancora: '#56607e', manto: '#5b4bd1', chapeu: '#4334a8', orbe: '#8ff0ff', neve: '#7ccfff', neveChapeu: '#3f8fe0', cristal: '#bff3ff', casaca: '#d8503a', ave: '#ffffff', asa: '#aeb9cc' };
-const EVOLUIDO = { ...NORMAL, bronze: '#ffd23f', chifre: '#fff6c8', arco: '#27d3d9', ponta: '#ffe45c', dragao: '#2f7de0', fogo: '#3fe8ff', ferro: '#ffbe2e', carreta: '#2f5fc9', aro: '#fff0a8', latao: '#ffd23f', tunica: '#ffb000', capuz: '#ff7a1a', jarro: '#3fae9c', barril: '#ffb000', tonel: '#ffb000', mina: '#2f5fc9', espinho: '#ffe45c', ancora: '#ffc933', manto: '#1fb5c9', chapeu: '#ffb000', orbe: '#fff27a', neve: '#d8f8ff', neveChapeu: '#27d3d9', cristal: '#ffffff', casaca: '#ffb000', ave: '#fff0b0', asa: '#ffc933' };
+const NORMAL = { bronze: '#d98b3a', chifre: '#ffe0a0', arco: '#4f8f5a', ponta: '#dfe8f5', dragao: '#4cae4f', fogo: '#ff8a1f', ferro: FERRO, carreta: '#c9552e', aro: OURO, latao: '#e0a640', tunica: '#4f9e4a', capuz: '#2f7a46', jarro: '#d97a45', barril: '#d9602f', tonel: '#59486e', mina: '#4a4560', espinho: '#cfd6e6', ancora: '#56607e', manto: '#5b4bd1', chapeu: '#4334a8', orbe: '#8ff0ff', neve: '#7ccfff', neveChapeu: '#3f8fe0', cristal: '#bff3ff', casaca: '#d8503a', ave: '#ffffff', asa: '#aeb9cc', leme: '#b5763c', pino: '#e2a45c', pedra: '#8fb3c9', cabo: '#2f8f9a', pelo: '#8a5a38', casca: '#6e4526', lenco: '#d8503a' };
+const EVOLUIDO = { ...NORMAL, bronze: '#ffd23f', chifre: '#fff6c8', arco: '#27d3d9', ponta: '#ffe45c', dragao: '#2f7de0', fogo: '#3fe8ff', ferro: '#ffbe2e', carreta: '#2f5fc9', aro: '#fff0a8', latao: '#ffd23f', tunica: '#ffb000', capuz: '#ff7a1a', jarro: '#3fae9c', barril: '#ffb000', tonel: '#ffb000', mina: '#2f5fc9', espinho: '#ffe45c', ancora: '#ffc933', manto: '#1fb5c9', chapeu: '#ffb000', orbe: '#fff27a', neve: '#d8f8ff', neveChapeu: '#27d3d9', cristal: '#ffffff', casaca: '#ffb000', ave: '#fff0b0', asa: '#ffc933', leme: '#ffc933', pino: '#fff0a8', pedra: '#2f5fc9', cabo: '#ffc933', pelo: '#e0a030', casca: '#3b2a55', lenco: '#2f5fc9' };
 
 export function construirModulo(id, evoluido) {
   const solido = [];
