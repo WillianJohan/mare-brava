@@ -1,6 +1,7 @@
 // O que formas, projéteis e zonas dividem: limites, busca de alvo, explosão e óleo que pega fogo.
 import { ferirInimigo } from '../dano.js';
 import { moduloPorId } from '../dados/modulos.js';
+import { rivaisEm } from '../duelo.js';
 import { angulo, diferenca } from '../geometria.js';
 import { inimigosEm } from '../grade.js';
 import { criarProjetil, criarZona } from '../projetil.js';
@@ -24,7 +25,9 @@ export function semear(mundo, campos) {
   return criarZona(mundo, campos);
 }
 
-export const alvos = (mundo, x, z, raio) => inimigosEm(mundo, x, z, raio).filter((i) => !i.intangivel && !i.fora);
+export const bichosEm = (mundo, x, z, raio) => inimigosEm(mundo, x, z, raio).filter((i) => !i.intangivel && !i.fora);
+// tudo que a arma do navio da vez pode acertar, contando os navios rivais
+export const alvos = (mundo, x, z, raio) => (mundo.duelo ? [...bichosEm(mundo, x, z, raio), ...rivaisEm(mundo, x, z, raio)] : bichosEm(mundo, x, z, raio));
 
 // encostão de quem está na frente de um aríete não fere o navio (bala e golpe continuam ferindo)
 export const aparadoNaProa = (j, i) => j.encaixes.some((e) => {

@@ -1,6 +1,7 @@
 import { ferirInimigo, ferirJogador } from '../dano.js';
+import { cadaNavio, navioDe } from '../frota.js';
 import { VOLTA } from '../geometria.js';
-import { LIMITE_ZONAS, alvos, disparar, explodir, incendiar, semear } from './comum.js';
+import { LIMITE_ZONAS, alvos, bichosEm, disparar, explodir, incendiar, semear } from './comum.js';
 
 const PULSO = 0.35;
 const PULSO_INIMIGO = 0.8;
@@ -29,15 +30,17 @@ const ZONAS = {
   },
   choque(mundo, z, dt) {
     z.pulso -= dt;
-    if (z.pulso <= 0 && jogadorNoCirculo(mundo, z, z.raio) && ferirJogador(mundo, z.dano, z.fonte ?? 'choque')) z.pulso = PULSO_INIMIGO;
+    if (z.pulso <= 0) cadaNavio(mundo, () => { if (jogadorNoCirculo(mundo, z, z.raio) && ferirJogador(mundo, z.dano, z.fonte ?? 'choque')) z.pulso = PULSO_INIMIGO; });
     return z.idade < z.duracao;
   },
   redemoinho(mundo, z, dt) {
     z.pulso -= dt;
-    const j = mundo.jogador;
-    const d = Math.hypot(z.x - j.x, z.z - j.z);
-    if (d < z.raio + j.raio) puxar(mundo, z, d, dt);
-    if (z.pulso <= 0 && d < z.raio * 0.3 && ferirJogador(mundo, z.dano, z.fonte ?? 'redemoinho')) z.pulso = PULSO_INIMIGO;
+    const pronto = z.pulso <= 0;
+    cadaNavio(mundo, (j) => {
+      const d = Math.hypot(z.x - j.x, z.z - j.z);
+      if (d < z.raio + j.raio) puxar(mundo, z, d, dt);
+      if (pronto && d < z.raio * 0.3 && ferirJogador(mundo, z.dano, z.fonte ?? 'redemoinho')) z.pulso = PULSO_INIMIGO;
+    });
     return z.idade < z.duracao;
   },
   aviso(mundo, z) {
@@ -46,9 +49,9 @@ const ZONAS = {
     // o raio do céu fere também quem estiver embaixo
     if (z.relampago) {
       mundo.eventos.push({ tipo: 'relampago', x: z.x, z: z.z, raio: z.raio });
-      for (const i of alvos(mundo, z.x, z.z, z.raio)) ferirInimigo(mundo, i, z.relampago);
+      for (const i of bichosEm(mundo, z.x, z.z, z.raio)) ferirInimigo(mundo, i, z.relampago);
     } else mundo.eventos.push({ tipo: 'explosao', x: z.x, z: z.z, raio: faixa ? z.largura / 2 : z.raio, elemento: z.elemento });
-    if (faixa ? jogadorNaFaixa(mundo, z) : jogadorNoCirculo(mundo, z, z.raio)) ferirJogador(mundo, z.dano, z.fonte ?? 'aviso');
+    cadaNavio(mundo, () => { if (faixa ? jogadorNaFaixa(mundo, z) : jogadorNoCirculo(mundo, z, z.raio)) ferirJogador(mundo, z.dano, z.fonte ?? 'aviso'); });
     return false;
   },
 };
@@ -110,6 +113,7 @@ export function passoZonas(mundo, dt) {
   const acabadas = new Set();
   for (const z of [...mundo.zonas]) {
     z.idade += dt;
+    mundo.jogador = navioDe(mundo, z.autor);
     if (!ZONAS[z.tipo](mundo, z, dt)) { z.acabou = true; acabadas.add(z); }
   }
   let sobra = mundo.zonas.length - acabadas.size - LIMITE_ZONAS;

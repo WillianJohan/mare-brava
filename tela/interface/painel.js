@@ -7,7 +7,12 @@ import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { passivoPorId } from '../../nucleo/dados/passivos.js';
 import { xpParaSubir } from '../../nucleo/progresso.js';
 import { descreverModulo, el, relogio } from './comum.js';
+import { DUELO } from '../../nucleo/duelo.js';
+import { PESSOAIS, alheio, corDe, ehCoop, foco } from '../cena/foco.js';
+import { criarHudDuelo, nomeDe } from './duelo.js';
 
+// o versus tem relógio, marcos e tesouro próprios; o coop segue os do solo
+const versus = (mundo) => !!mundo.duelo && !ehCoop(mundo);
 // horários do roteiro, como no GDD
 const MARCOS = [...ROTEIRO.elites.map((e) => [e.t, 'elite']), ...ROTEIRO.chefes.map((c) => [c.t, 'chefe'])];
 
@@ -25,6 +30,13 @@ export function criarPainel(acoes) {
     m.style.left = `${Math.min(100, (s / CONFIG.partida.duracao) * 100)}%`;
     return m;
   });
+  const marcosDuelo = [...DUELO.chefes.map((c) => [c.t, 'chefe']), ...DUELO.encolhe.map((t) => [t, 'mina'])].sort((a, b) => a[0] - b[0]);
+  const pontosDuelo = marcosDuelo.map(([s, tipo]) => {
+    const m = el('em', { class: `marco ${tipo}` }, tipo === 'chefe' ? '☠' : '');
+    m.style.left = `${Math.min(100, (s / DUELO.encolhe[1]) * 100)}%`;
+    return m;
+  });
+  const duelo = criarHudDuelo(acoes.naTela);
   const abates = el('b');
   const botaoSom = el('button', { type: 'button', class: 'redondo', ao: () => { acoes.som.alternar(); somMudou(); botaoSom.blur(); } });
   const botaoPausa = el('button', { type: 'button', class: 'redondo pausa', 'aria-label': 'Pausar', ao: () => { botaoPausa.blur(); acoes.pausar(); } });
@@ -48,7 +60,7 @@ export function criarPainel(acoes) {
   const vinhetaFraco = el('div', { class: 'vinheta fraco', hidden: true });
   const manche = el('i');
   const direcional = el('div', { id: 'direcional', hidden: true }, manche);
-  const setas = [0, 1, 2, 3].map(() => {
+  const setas = [0, 1, 2, 3, 4, 5].map(() => {
     const ponta = el('i');
     const icone = el('b');
     return { no: el('div', { class: 'seta', hidden: true }, ponta, icone), ponta, icone };
@@ -58,10 +70,10 @@ export function criarPainel(acoes) {
     el('div', { class: 'barras' }, barraVida, el('div', { class: 'linha-xp' }, nivel, el('div', { class: 'barra xp' }, xp))),
     el('div', { class: 'botoes' }, botaoSom, botaoPausa),
     el('div', { class: 'tempo' }, tempo, el('div', { class: 'trilho' }, corrido, marcos)),
-    el('div', { class: 'abates' }, '💀 ', abates),
-    carga,
+    el('div', { class: 'abates' }, duelo.vidas, '💀 ', abates),
+    carga, duelo.placar,
     chefe, avisos);
-  raiz.replaceChildren(vinhetaMinas, vinhetaFraco, vinhetaDano, hud, minas, ...setas.map((s) => s.no), direcional);
+  raiz.replaceChildren(vinhetaMinas, vinhetaFraco, vinhetaDano, duelo.etiquetas, hud, duelo.faixa, minas, ...setas.map((s) => s.no), direcional);
   raiz.hidden = true;
 
   function somMudou() {
@@ -125,6 +137,11 @@ export function criarPainel(acoes) {
   function apontar(mundo) {
     const alvos = [];
     for (const c of mundo.inimigos) if (c.chefe || c.premio) alvos.push({ p: c, icone: c.chefe ? '☠️' : '🎯', tipo: 'chefe' });
+    const olho = foco(mundo);
+    if (mundo.duelo) {
+      const icone = ehCoop(mundo) ? '🤝' : '⚔️';
+      for (const r of mundo.jogadores) if (r !== mundo.jogador && r !== olho && r.afundado <= 0) alvos.push({ p: r, icone, tipo: 'rival', cor: corDe(r.id) });
+    }
     if (mundo.tesouro?.estado === 'ativa') alvos.push({ p: mundo.tesouro, icone: '💰', tipo: 'tesouro' });
     for (const item of mundo.coletaveis) if (item.tipo === 'bau' && alvos.length < setas.length) alvos.push({ p: item, icone: '🎁', tipo: 'bau' });
     const largura = innerWidth;
@@ -140,7 +157,7 @@ export function criarPainel(acoes) {
     if (deitado) caixas.unshift(caixa(encaixes), caixa(passivos));
     setas.forEach((seta, k) => {
       const alvo = alvos[k];
-      const n = alvo && ondeEsta(mundo.jogador, alvo.p);
+      const n = alvo && ondeEsta(olho, alvo.p);
       const fora = !!n && (Math.abs(n.x) > 0.96 || Math.abs(n.y) > 0.96);
       esconder(seta.no, !fora);
       if (!fora) return;
@@ -164,6 +181,7 @@ export function criarPainel(acoes) {
       seta.ponta.style.transform = `rotate(${Math.atan2(vy, vx).toFixed(2)}rad)`;
       if (mudou(seta.icone, alvo.icone)) seta.icone.textContent = alvo.icone;
       if (seta.no.dataset.tipo !== alvo.tipo) seta.no.dataset.tipo = alvo.tipo;
+      if (alvo.cor && mudou(seta.ponta, alvo.cor)) seta.no.style.setProperty('--cor', alvo.cor);
     });
   }
 
@@ -206,9 +224,12 @@ export function criarPainel(acoes) {
     const t = mundo.estado !== 'fim' && mundo.tesouro?.estado === 'ativa' ? mundo.tesouro : null;
     esconder(tesouro, !t);
     if (!t) return;
-    if (mudou('dentro', !!t.dentro)) tesouro.classList.toggle('dentro', !!t.dentro);
+    const disputado = versus(mundo) ? duelo.tesouro(mundo, t) : null;
+    const dentro = disputado ? disputado.estou : !!t.dentro;
+    if (mudou('dentro', dentro)) tesouro.classList.toggle('dentro', dentro);
+    if (mudou('cor-tesouro', disputado?.cor ?? '')) tesouroCheio.style.background = disputado?.cor ?? '';
     encher(tesouroCheio, t.progresso);
-    texto(tesouroTexto, t.dentro ? `💰 Conquistando o tesouro ${Math.floor(t.progresso * 100)}%` : `🏝️ Ilha do Tesouro · ${Math.max(0, Math.ceil(t.resta))} s`);
+    texto(tesouroTexto, disputado ? disputado.texto : t.dentro ? `💰 Conquistando o tesouro ${Math.floor(t.progresso * 100)}%` : `🏝️ Ilha do Tesouro · ${Math.max(0, Math.ceil(t.resta))} s`);
   }
 
   function recomecar(mundo) {
@@ -220,12 +241,17 @@ export function criarPainel(acoes) {
     ondasResolvidas.clear();
     aviso.className = '';
     somMudou();
+    escrito.delete('marcos');
+    corrido.parentNode.replaceChildren(corrido, ...(versus(mundo) ? pontosDuelo : marcos));
+    botaoPausa.classList.toggle('menu', !!mundo.duelo);
+    botaoPausa.setAttribute('aria-label', mundo.duelo ? 'Menu' : 'Pausar');
+    hud.classList.toggle('no-duelo', !!mundo.duelo);
   }
 
   return {
     mostrar(sim) { raiz.hidden = !sim; },
     somMudou,
-    atualizar(mundo, dt, dedo, parado) {
+    atualizar(mundo, dt, dedo, parado, parada) {
       if (mundo !== mundoAtual) recomecar(mundo);
       esconder(direcional, !dedo);
       if (dedo) {
@@ -246,9 +272,9 @@ export function criarPainel(acoes) {
       encher(xp, mundo.xp / xpParaSubir(mundo.config, mundo.nivel));
       texto(nivel, String(mundo.nivel));
       texto(tempo, relogio(mundo.tempo));
-      encher(corrido, mundo.tempo / mundo.config.partida.duracao);
-      const passados = MARCOS.filter(([s]) => mundo.tempo >= s).length;
-      if (mudou('marcos', passados)) marcos.forEach((m, i) => m.classList.toggle('passado', i < passados));
+      encher(corrido, mundo.tempo / (versus(mundo) ? DUELO.encolhe[1] : mundo.config.partida.duracao));
+      const passados = (versus(mundo) ? marcosDuelo : MARCOS).filter(([s]) => mundo.tempo >= s).length;
+      if (mudou('marcos', passados)) (versus(mundo) ? pontosDuelo : marcos).forEach((m, i) => m.classList.toggle('passado', i < passados));
       texto(abates, String(mundo.abates));
       encaixar(j);
       // com dois chefes, a barra é do mais próximo
@@ -262,6 +288,8 @@ export function criarPainel(acoes) {
       const perigo = mundo.estado === 'fim' ? 0 : Math.round(mundo.perigoMinas * 10) / 10;
       if (mudou('perigo', perigo)) vinhetaMinas.style.opacity = perigo ? 0.35 + perigo * 0.65 : 0;
       esconder(minas, !perigo);
+      duelo.atualizar(mundo, parada);
+      if (mundo.duelo) duelo.vigiar(mundo, avisar);
       vigiarMar(mundo);
       apontar(mundo);
       // debaixo do alerta de onda o aviso espera a vez
@@ -272,6 +300,12 @@ export function criarPainel(acoes) {
       }
     },
     reagir(e, mundo) {
+      if (mundo.duelo) {
+        if (PESSOAIS.has(e.tipo) && alheio(e, mundo)) return;
+        duelo.reagir(e, mundo, avisar);
+        const quem = versus(mundo) && e.tipo === 'tesouro-conquistado' ? mundo.tesouro?.quem : 0;
+        if (quem && quem !== mundo.jogador.id) return avisar(`${nomeDe(mundo, quem)} levou o tesouro`, 'Vá atrás do saque', 'perigo', 3);
+      }
       const nome = () => INIMIGOS[e.inimigo]?.nome ?? 'Inimigo';
       if (e.tipo === 'onda') avisar(e.texto);
       else if (e.tipo === 'elite-chegou') avisar('Elite à vista!', nome(), 'perigo', 2);

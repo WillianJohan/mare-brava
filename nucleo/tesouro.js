@@ -1,6 +1,8 @@
 // Ilha do Tesouro: de tempos em tempos uma ilha vale ouro para quem ficar em volta dela.
 import { nascer, pontoNoAnel } from './inimigos.js';
 import { soltar } from './coleta.js';
+import { emCoop } from './duelo.js';
+import { revezar, vivos } from './frota.js';
 import { VOLTA } from './geometria.js';
 import { xpParaSubir } from './progresso.js';
 
@@ -24,9 +26,17 @@ export function passoTesouro(mundo, dt) {
     if ((agenda.fim -= dt) <= 0) mundo.tesouro = null;
     return;
   }
-  const j = mundo.jogador;
-  t.dentro = Math.hypot(j.x - t.x, j.z - t.z) <= t.raio;
-  t.progresso = t.dentro ? Math.min(1, t.progresso + dt / ENCHE) : Math.max(0, t.progresso - dt / ESVAZIA);
+  const perto = vivos(mundo).filter((j) => (!mundo.duelo || j.protegido <= 0) && Math.hypot(j.x - t.x, j.z - t.z) <= t.raio);
+  t.disputa = perto.length > 1 && !emCoop(mundo); // dois navios no círculo: ninguém avança
+  const [j] = perto;
+  t.dentro = !!j;
+  if (!j) t.progresso = Math.max(0, t.progresso - dt / ESVAZIA);
+  else if (!t.disputa) {
+    // quem chega depois primeiro desmancha o que o outro juntou
+    if (t.quem !== j.id && !emCoop(mundo) && t.progresso > 0) t.progresso = Math.max(0, t.progresso - (3 * dt) / ENCHE);
+    else { t.quem = j.id; t.progresso = Math.min(1, t.progresso + dt / ENCHE); }
+    mundo.jogador = j;
+  }
   t.resta = Math.max(0, t.resta - dt);
   if (t.progresso >= 1 - 1e-9) return conquistar(mundo, agenda, t);
   if (t.resta <= 0) {
@@ -40,6 +50,7 @@ export function passoTesouro(mundo, dt) {
 }
 
 function surgir(mundo, agenda) {
+  revezar(mundo);
   // chefe recém-chegado: deixa a briga começar antes
   if (mundo.inimigos.some((i) => i.chefe && i.idade < 15)) return;
   const j = mundo.jogador;
@@ -50,7 +61,7 @@ function surgir(mundo, agenda) {
   const ilha = perto.length ? perto[mundo.sorte.inteiro(perto.length)] : servem.sort((a, b) => erro(a) - erro(b))[0];
   agenda.horarios.shift();
   if (!ilha) return;
-  mundo.tesouro = { ilha, x: ilha.x, z: ilha.z, raio: ilha.raio + 10, progresso: 0, dentro: false, resta: PRAZO, estado: 'ativa', idade: 0 };
+  mundo.tesouro = { ilha, x: ilha.x, z: ilha.z, raio: ilha.raio + 10, progresso: 0, dentro: false, disputa: false, quem: 0, resta: PRAZO, estado: 'ativa', idade: 0 };
   agenda.leva = 0;
   agenda.anunciou = false;
   mundo.eventos.push({ tipo: 'tesouro-surgiu', x: ilha.x, z: ilha.z });

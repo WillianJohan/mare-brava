@@ -1,4 +1,5 @@
 // Zonas no mar: fogo, óleo, barril, mina, choque, redemoinho e o aviso de golpe.
+import { foco } from '../foco.js';
 import { THREE, toon, peca, juntar, boiar, alturaMar } from '../base.js';
 import { MARCA, acaso, criarLote, criarMarcas } from './lote.js';
 import { bola, caixa, cilindro, comBorda, cone, esfera, gota, toro } from './formas.js';
@@ -64,7 +65,7 @@ export function criarZonas(palco, tempo) {
   return {
     atualizar(mundo, t) {
       for (const l of lotes) l.limpar();
-      const j = mundo.jogador;
+      const j = foco(mundo);
       for (const z of mundo.zonas) {
         if (z.acabou || Math.abs(z.x - j.x) > 70 || Math.abs(z.z - j.z) > 70) continue;
         const resta = Math.max(0, z.duracao - z.idade);

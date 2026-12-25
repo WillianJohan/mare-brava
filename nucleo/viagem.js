@@ -48,4 +48,4 @@ function sortearMares(sorte) {
   return janelas.map(([de, ate], k) => ({ t: sorte.entre(de, ate), tipo: tipos[k % tipos.length] }));
 }
 
-export const sortearViagem = (sorte) => ({ chefes: sortearChefes(sorte), elites: sortearElites(sorte), ondas: sortearAtaques(sorte), mares: sortearMares(sorte) });
+export const sortearViagem = (sorte, vagas) => ({ chefes: sortearChefes(sorte, vagas), elites: sortearElites(sorte), ondas: sortearAtaques(sorte), mares: sortearMares(sorte) });

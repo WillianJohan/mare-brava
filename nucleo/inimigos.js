@@ -4,6 +4,8 @@ import { INIMIGOS } from './dados/inimigos.js';
 import { ROTEIRO, curva } from './dados/roteiro.js';
 import { aparadoNaProa } from './armas/comum.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
+import { DUELO, emCoop, engrossar } from './duelo.js';
+import { cadaNavio, mirar, revezar, vivos } from './frota.js';
 import { VOLTA, limitar } from './geometria.js';
 import { inimigosEm } from './grade.js';
 import { efeitoDaMare } from './mares.js';
@@ -35,6 +37,9 @@ export function livre(mundo, x, z, folga = 1) {
   return mundo.ilhas.every((i) => Math.hypot(i.x - x, i.z - z) > i.raio + folga);
 }
 
+// com mais navios, o que nasce longe de um pode cair em cima do outro
+const longeDosNavios = (mundo, x, z) => !mundo.duelo || vivos(mundo).every((j) => Math.hypot(j.x - x, j.z - z) > Math.min(26, mundo.config.mapa.raio * 0.5));
+
 // ponto no anel em volta do jogador; `rumo` e `abertura` restringem o setor
 export function pontoNoAnel(mundo, rumo = 0, abertura = VOLTA, de = ROTEIRO.anel[0], ate = ROTEIRO.anel[1]) {
   const { jogador: j, sorte } = mundo;
@@ -44,7 +49,7 @@ export function pontoNoAnel(mundo, rumo = 0, abertura = VOLTA, de = ROTEIRO.anel
     const d = sorte.entre(de, ate);
     const x = j.x + Math.cos(a) * d;
     const z = j.z + Math.sin(a) * d;
-    if (livre(mundo, x, z, 2)) return { x, z };
+    if (livre(mundo, x, z, 2) && longeDosNavios(mundo, x, z)) return { x, z };
   }
   const d = Math.hypot(j.x, j.z) || 1;
   return { x: j.x - (j.x / d) * de, z: j.z - (j.z / d) * de };
@@ -53,7 +58,7 @@ export function pontoNoAnel(mundo, rumo = 0, abertura = VOLTA, de = ROTEIRO.anel
 export function nascer(mundo, tipo, p, extra = {}) {
   if (mundo.inimigos.length >= mundo.config.inimigos.limite && !extra.elite && !INIMIGOS[tipo].chefe) return null;
   const t = mundo.tempo;
-  return criarInimigo(mundo, tipo, p.x, p.z, { fatorVida: curva(ROTEIRO.vida, t), fatorDano: curva(ROTEIRO.dano, t), ...extra });
+  return criarInimigo(mundo, tipo, p.x, p.z, { fatorVida: curva(ROTEIRO.vida, t) * engrossar(mundo, 'vidaDoComum'), fatorDano: curva(ROTEIRO.dano, t) * engrossar(mundo, 'danoPorAmigo'), ...extra });
 }
 
 const FORMACOES = {
@@ -99,6 +104,7 @@ function lancarGrupo(mundo, onda) {
   for (const p of FORMACOES[onda.formacao](mundo, onda)) {
     // gaivota voa: não importa ilha
     if (!INIMIGOS[onda.tipo].voa && !livre(mundo, p.x, p.z)) continue;
+    if (!longeDosNavios(mundo, p.x, p.z)) continue;
     const i = nascer(mundo, onda.tipo, p);
     if (i && p.alvo) { i.alvo = p.alvo; i.rumo = Math.atan2(p.alvo.z - p.z, p.alvo.x - p.x); }
   }
@@ -126,7 +132,7 @@ function visitaDeTubaroes(mundo) {
   if (n <= 0) return;
   const p = pontoNoAnel(mundo, mundo.jogador.rumo, 2.4);
   for (let k = 0; k < n; k++) nascer(mundo, 'tubarao', { x: p.x + mundo.sorte.entre(-5, 5), z: p.z + mundo.sorte.entre(-5, 5) });
-  mundo.eventos.push({ tipo: 'onda', texto: 'Tubarões!' });
+  mundo.eventos.push({ tipo: 'onda', texto: 'Tubarões!', quem: mundo.duelo ? mundo.jogador.id : undefined });
 }
 
 function sortearTipo(mundo, tipos, contagem) {
@@ -140,28 +146,31 @@ export function passoRoteiro(mundo, dt) {
   const r = mundo.roteiro;
   const t = mundo.tempo;
   r.onda ??= 0; r.elite ??= 0; r.chefe ??= 0; r.proximo ??= 0.5;
-  const { chefes, elites, ondas } = (r.viagem ??= sortearViagem(mundo.sorte));
+  const { chefes, elites, ondas } = (r.viagem ??= sortearViagem(mundo.sorte, mundo.duelo && !emCoop(mundo) ? DUELO.chefes : ROTEIRO.chefes));
   // um chefe por passo; com outro vivo, o próximo espera um pouco
   const vez = chefes[r.chefe];
   if (vez && t >= vez.t && (t >= vez.t + ROTEIRO.esperaDoChefe || !mundo.inimigos.some((i) => i.chefe && i.vida > 0))) {
     r.chefe++;
     const { tipo, final } = vez;
+    revezar(mundo);
     const p = pontoNoAnel(mundo, mundo.jogador.rumo, 1.6, 30, 34);
-    const i = criarInimigo(mundo, tipo, p.x, p.z, vez);
+    const i = criarInimigo(mundo, tipo, p.x, p.z, { ...vez, fatorVida: vez.fatorVida * engrossar(mundo, 'vidaPorAmigo'), fatorDano: vez.fatorDano * engrossar(mundo, 'danoPorAmigo') });
     i.final = final;
     mundo.eventos.push({ tipo: 'chefe-chegou', inimigo: tipo, final, x: i.x, z: i.z });
   }
   while (r.elite < elites.length && t >= elites[r.elite].t) {
     const e = elites[r.elite++];
+    revezar(mundo);
     const p = pontoNoAnel(mundo, mundo.jogador.rumo, 1.6);
-    nascer(mundo, e.tipo, p, { elite: true, fatorVida: e.vida / (INIMIGOS[e.tipo].vida * 9) });
+    nascer(mundo, e.tipo, p, { elite: true, fatorVida: (e.vida / (INIMIGOS[e.tipo].vida * 9)) * engrossar(mundo, 'vidaPorAmigo') });
     mundo.eventos.push({ tipo: 'elite-chegou', inimigo: e.tipo, x: p.x, z: p.z });
   }
   const comChefe = mundo.inimigos.some((i) => i.chefe);
   const respiro = ROTEIRO.respiros.some(([a, b]) => t >= a && t < b);
   while (r.onda < ondas.length && t >= ondas[r.onda].t) {
     const onda = ondas[r.onda++];
-    if (!respiro) lancarOnda(mundo, comChefe ? comMetade(onda) : onda);
+    // no duelo cada navio recebe a sua, menor
+    if (!respiro) cadaNavio(mundo, () => lancarOnda(mundo, comChefe || mundo.duelo ? comMetade(onda) : onda));
   }
 
   r.tubaroes ??= horariosDosTubaroes(mundo.sorte);
@@ -169,6 +178,7 @@ export function passoRoteiro(mundo, dt) {
   if (t >= r.tubaroes[0] && !comChefe && !respiro) {
     // as que venceram na espera viram uma só
     while (t >= r.tubaroes[0]) r.tubaroes.shift();
+    revezar(mundo);
     visitaDeTubaroes(mundo);
   }
 
@@ -176,7 +186,8 @@ export function passoRoteiro(mundo, dt) {
   const janela = ROTEIRO.janelas.find((j) => t < j.ate);
   r.proximo = t + janela.intervalo;
   if (respiro) return;
-  const meta = Math.round(curva(ROTEIRO.vivos, t) * (comChefe ? ROTEIRO.fluxoComChefe : 1));
+  const porNavio = 1 + (vivos(mundo).length - 1) * 0.7;
+  const meta = Math.round(curva(ROTEIRO.vivos, t) * (comChefe ? ROTEIRO.fluxoComChefe : 1) * porNavio);
   const contagem = {};
   let comuns = 0;
   for (const i of mundo.inimigos) {
@@ -184,8 +195,9 @@ export function passoRoteiro(mundo, dt) {
     contagem[i.tipo] = (contagem[i.tipo] ?? 0) + 1;
     comuns++;
   }
-  let faltam = Math.min(janela.leva, meta - comuns);
+  let faltam = Math.min(janela.leva * porNavio, meta - comuns);
   while (faltam > 0) {
+    revezar(mundo);
     const tipo = sortearTipo(mundo, janela.tipos, contagem);
     // bichos pequenos vêm em bando
     const bando = Math.min(faltam, tipo === 'piranha' ? 4 : tipo === 'caranguejo' || tipo === 'gaivota' ? 2 : 1);
@@ -234,13 +246,15 @@ function passoPendencias(mundo) {
     const vencidos = r.agenda.filter((a) => a.em <= mundo.tempo);
     if (vencidos.length) {
       r.agenda = r.agenda.filter((a) => a.em > mundo.tempo);
-      for (const a of vencidos) a.fazer();
+      for (const a of vencidos) {
+        if (a.presa) mundo.jogador = a.presa;
+        a.fazer();
+      }
     }
   }
 }
 
 export function passoInimigos(mundo, dt) {
-  const j = mundo.jogador;
   const { raio: borda } = mundo.config.mapa;
   passoPendencias(mundo);
   const par = (mundo.roteiro.quadro = ((mundo.roteiro.quadro ?? 0) + 1) & 1);
@@ -250,6 +264,8 @@ export function passoInimigos(mundo, dt) {
   for (let n = 0; n < total; n++) {
     const i = mundo.inimigos[n];
     if (i.vida <= 0 || i.fora) continue;
+    mirar(mundo, i);
+    const j = mundo.jogador;
     const dados = INIMIGOS[i.tipo];
     i.idade += dt;
     i.piscar = Math.max(0, i.piscar - dt);
@@ -305,24 +321,28 @@ export function passoInimigos(mundo, dt) {
     }
 
     if (i.intangivel || i.submerso > 0.5 || (gelado && !i.chefe)) continue;
-    const folga = distanciaAoCasco(j, i.x, i.z) - i.raio;
-    if (folga >= 0) continue;
-    if (i.tipo === 'brulote') {
-      const { dano, area } = dados.explosao;
-      ferirJogador(mundo, dano * i.fatorDano, i.tipo);
-      mundo.eventos.push({ tipo: 'explosao', x: i.x, z: i.z, raio: area });
-      i.fora = true;
-      for (const o of inimigosEm(mundo, i.x, i.z, area)) if (o !== i) ferirInimigo(mundo, o, 90, { empurrao: 8, de: i });
-      continue;
-    }
-    if (dados.contato && i.contatoEm <= 0 && !aparadoNaProa(j, i) && ferirJogador(mundo, dados.contato * i.fatorDano * (i.elite ? 1.3 : 1), i.tipo)) i.contatoEm = 0.9;
-    if (!i.chefe && i.tipo !== 'tentaculo') {
-      // não deixa o bando entrar no casco
-      const dx = i.x - j.x;
-      const dz = i.z - j.z;
-      const d = Math.hypot(dx, dz) || 1;
-      const sobra = Math.min(-folga, 8 * dt);
-      i.x += (dx / d) * sobra; i.z += (dz / d) * sobra;
-    }
+    cadaNavio(mundo, () => encostar(mundo, i, dados, dt));
   }
+}
+
+function encostar(mundo, i, dados, dt) {
+  const j = mundo.jogador;
+  const folga = distanciaAoCasco(j, i.x, i.z) - i.raio;
+  if (folga >= 0 || i.fora) return;
+  if (i.tipo === 'brulote') {
+    const { dano, area } = dados.explosao;
+    ferirJogador(mundo, dano * i.fatorDano, i.tipo);
+    mundo.eventos.push({ tipo: 'explosao', x: i.x, z: i.z, raio: area });
+    i.fora = true;
+    for (const o of inimigosEm(mundo, i.x, i.z, area)) if (o !== i) ferirInimigo(mundo, o, 90, { empurrao: 8, de: i });
+    return;
+  }
+  if (dados.contato && i.contatoEm <= 0 && !aparadoNaProa(j, i) && ferirJogador(mundo, dados.contato * i.fatorDano * (i.elite ? 1.3 : 1), i.tipo)) i.contatoEm = 0.9;
+  if (i.chefe || i.tipo === 'tentaculo') return;
+  // não deixa o bando entrar no casco
+  const dx = i.x - j.x;
+  const dz = i.z - j.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const sobra = Math.min(-folga, 8 * dt);
+  i.x += (dx / d) * sobra; i.z += (dz / d) * sobra;
 }

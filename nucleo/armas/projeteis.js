@@ -1,4 +1,6 @@
 import { ferirInimigo, ferirJogador } from '../dano.js';
+import { atrair } from '../coleta.js';
+import { cadaNavio, navioDe } from '../frota.js';
 import { VOLTA } from '../geometria.js';
 import { LIMITE_PROJETEIS, alvos, explodir, semear } from './comum.js';
 
@@ -9,6 +11,7 @@ export function passoProjeteis(mundo, dt) {
   const vivos = [];
   for (const p of mundo.projeteis) {
     p.idade += dt;
+    mundo.jogador = navioDe(mundo, p.autor);
     const mover = p.orbita ? orbitar : p.arco ? cair : voar;
     if (mover(mundo, p, dt)) vivos.push(p);
   }
@@ -21,7 +24,7 @@ function orbitar(mundo, p, dt) {
   const j = mundo.jogador;
   const { encaixe, modulo, indice, quantidade } = p.orbita;
   // arma trocada ou quantidade reduzida: some
-  if (indice >= quantidade || j.encaixes.find((e) => e.id === encaixe)?.modulo?.id !== modulo) return false;
+  if (j.afundado > 0 || indice >= quantidade || j.encaixes.find((e) => e.id === encaixe)?.modulo?.id !== modulo) return false;
   // cada encaixe começa num ponto da volta, para duas armas iguais não voarem uma sobre a outra
   const fase = j.encaixes.findIndex((e) => e.id === encaixe) * 0.9;
   const a = mundo.tempo * p.giro + fase + (indice * VOLTA) / quantidade;
@@ -38,7 +41,7 @@ function orbitar(mundo, p, dt) {
   if (p.batidas.size > 48) for (const [id, ate] of p.batidas) if (ate <= agora) p.batidas.delete(id);
   if (p.coleta) {
     for (const c of mundo.coletaveis) {
-      if (c.tipo !== 'bau' && Math.abs(c.x - p.x) < ALCANCE_DA_AVE && Math.abs(c.z - p.z) < ALCANCE_DA_AVE) c.puxado = true;
+      if (c.tipo !== 'bau' && Math.abs(c.x - p.x) < ALCANCE_DA_AVE && Math.abs(c.z - p.z) < ALCANCE_DA_AVE) atrair(c, j);
     }
   }
   return true;
@@ -52,7 +55,7 @@ function cair(mundo, p) {
   if (a.t < 1) return true;
   if (p.dono !== 'jogador') {
     mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area });
-    if (tocaJogador(mundo, p.x, p.z, p.area)) ferirJogador(mundo, p.dano, p.fonte ?? p.tipo);
+    cadaNavio(mundo, () => { if (tocaJogador(mundo, p.x, p.z, p.area)) ferirJogador(mundo, p.dano, p.fonte ?? p.tipo); });
   } else if (p.zona) {
     semear(mundo, { tipo: p.zona, x: p.x, z: p.z, raio: p.area, dano: p.dano, duracao: p.duracao, evoluido: p.evoluido });
     mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: p.elemento });
@@ -80,11 +83,14 @@ function voar(mundo, p, dt) {
   for (const i of mundo.ilhas) if (Math.hypot(p.x - i.x, p.z - i.z) < i.raio) return false;
 
   if (p.dono !== 'jogador') {
-    const j = mundo.jogador;
-    if (doTrecho(j.x, j.z, x0, z0, p.x, p.z) > j.raio + p.raio) return true;
-    ferirJogador(mundo, p.dano, p.fonte ?? p.tipo);
-    if (p.tipo === 'nota') j.lento = Math.max(j.lento, p.duracao || LENTIDAO_DA_NOTA);
-    return false;
+    let segue = true;
+    cadaNavio(mundo, (j) => {
+      if (!segue || doTrecho(j.x, j.z, x0, z0, p.x, p.z) > j.raio + p.raio) return;
+      segue = false;
+      ferirJogador(mundo, p.dano, p.fonte ?? p.tipo);
+      if (p.tipo === 'nota') j.lento = Math.max(j.lento, p.duracao || LENTIDAO_DA_NOTA);
+    });
+    return segue;
   }
 
   const meio = Math.hypot(p.x - x0, p.z - z0) / 2;

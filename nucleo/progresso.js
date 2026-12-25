@@ -5,6 +5,12 @@ import { PASSIVOS, passivoPorId } from './dados/passivos.js';
 import { efeitoDaMare } from './mares.js';
 import { calcularAtributos, descreverNivel } from './numeros.js';
 
+// com amigos o mar não para: segundos para escolher (depois vai a primeira carta), até poder abrir outra, de escudo e entre escudos
+const PRAZO = 7;
+const FOLGA = 3;
+const ESCUDO = 3.5;
+const ENTRE_ESCUDOS = 15;
+
 export const xpParaSubir = (config, nivel) => Math.round((config.nivel.base + config.nivel.porNivel * (nivel - 1)) * config.nivel.crescimento ** (nivel - 1));
 
 export function ganharXp(mundo, valor) {
@@ -14,8 +20,7 @@ export function ganharXp(mundo, valor) {
 export function abrirBau(mundo) { mundo.bausPendentes++; }
 
 // refaz tudo que depende de passivos e estágio, mantendo a proporção de vida
-export function recalcular(mundo) {
-  const j = mundo.jogador;
+export function recalcular(mundo, j = mundo.jogador) {
   const navio = navioPorId(j.navio);
   const parte = j.vidaMax ? j.vida / j.vidaMax : 1;
   j.atributos = calcularAtributos(j.passivos);
@@ -38,8 +43,8 @@ export const instalar = (encaixe, id) => { encaixe.modulo = { id, nivel: 1, evol
 
 // chamado ao fim de cada passo: abre no máximo uma escolha por vez
 export function passoProgresso(mundo) {
-  if (mundo.estado !== 'jogando') return;
   const { config, jogador: j } = mundo;
+  if (mundo.estado !== 'jogando' || j.opcoes.length || j.folga > 0) return;
   if (mundo.bausPendentes > 0) {
     mundo.bausPendentes--;
     oferecer(mundo, 'bau');
@@ -62,7 +67,11 @@ export function passoProgresso(mundo) {
 function oferecer(mundo, origem) {
   mundo.origemOpcoes = origem;
   mundo.opcoes = sortearOpcoes(mundo, origem);
-  mundo.estado = 'escolha';
+  if (mundo.duelo) {
+    const j = mundo.jogador;
+    j.prazo = PRAZO;
+    if (mundo.tempo >= j.escudoEm) { j.protegido = Math.max(j.protegido, ESCUDO); j.escudoEm = mundo.tempo + ENTRE_ESCUDOS; }
+  } else mundo.estado = 'escolha';
   mundo.eventos.push({ tipo: origem === 'bau' ? 'bau' : 'cartas' });
 }
 
@@ -108,8 +117,10 @@ function sortearOpcoes(mundo, origem) {
   return saida;
 }
 
+const escolhendo = (mundo) => (mundo.duelo ? mundo.estado !== 'fim' && mundo.opcoes.length > 0 : mundo.estado === 'escolha');
+
 export function trocarOpcoes(mundo) {
-  if (mundo.estado !== 'escolha' || mundo.trocas <= 0) return false;
+  if (!escolhendo(mundo) || mundo.trocas <= 0) return false;
   mundo.trocas--;
   mundo.opcoes = sortearOpcoes(mundo, mundo.origemOpcoes);
   return true;
@@ -117,7 +128,7 @@ export function trocarOpcoes(mundo) {
 
 // indice em mundo.opcoes; encaixe só importa em módulo novo com mais de um lugar possível
 export function escolherOpcao(mundo, indice, encaixeId) {
-  const o = mundo.estado === 'escolha' ? mundo.opcoes[indice] : null;
+  const o = escolhendo(mundo) ? mundo.opcoes[indice] : null;
   if (!o) return false;
   const j = mundo.jogador;
   const achar = (id) => j.encaixes.find((e) => e.id === id);
@@ -134,7 +145,7 @@ export function escolherOpcao(mundo, indice, encaixeId) {
     recalcular(mundo);
   } else j.vida = Math.min(j.vidaMax, j.vida + j.vidaMax * 0.4);
   mundo.opcoes = [];
-  mundo.estado = 'jogando';
+  if (mundo.duelo) j.folga = FOLGA; else mundo.estado = 'jogando';
   j.invulneravel = Math.max(j.invulneravel, 0.8);
   return true;
 }

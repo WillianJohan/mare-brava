@@ -2,6 +2,7 @@
 import { INIMIGOS } from './dados/inimigos.js';
 import { navioPorId } from './dados/navios.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
+import { cadaNavio, revezar } from './frota.js';
 import { VOLTA, diferenca, limitar } from './geometria.js';
 import { EMBALO } from './jogador.js';
 import { criarZona } from './projetil.js';
@@ -47,6 +48,7 @@ export function passoClima(mundo, dt) {
 // um em cada três cai onde o navio vai estar; os outros, em volta
 function passoRaios(mundo, agenda, dt, comChefe) {
   if ((agenda.raio -= dt) > 0) return;
+  revezar(mundo);
   agenda.raio = mundo.sorte.entre(0.55, 0.95) * (comChefe ? 2 : 1);
   const { jogador: j, sorte } = mundo;
   const nele = agenda.raios++ % 3 === 0;
@@ -60,11 +62,12 @@ function passoRaios(mundo, agenda, dt, comChefe) {
 
 // `rumo` é a direção em que ela anda; nasce do lado oposto, apontada para o navio
 export function criarOnda(mundo, rumo) {
+  revezar(mundo);
   const j = mundo.jogador;
   const onda = {
     id: mundo.novoId(), x: j.x - Math.cos(rumo) * ONDA.nasce, z: j.z - Math.sin(rumo) * ONDA.nasce, rumo,
     comprimento: ONDA.comprimento, velocidade: ONDA.velocidade, altura: ONDA.altura, idade: 0, aviso: ONDA.aviso,
-    percorrido: 0, passouNavio: false, pegos: new Set(),
+    percorrido: 0, passou: new Set(), pegos: new Set(),
   };
   mundo.ondas.push(onda);
   mundo.eventos.push({ tipo: 'onda-gigante', x: onda.x, z: onda.z, rumo });
@@ -80,7 +83,7 @@ function passoOndas(mundo, dt) {
     o.x += Math.cos(o.rumo) * andou;
     o.z += Math.sin(o.rumo) * andou;
     o.percorrido += andou;
-    if (!o.passouNavio && alcancou(o, mundo.jogador)) { o.passouNavio = true; baterNoNavio(mundo, o); }
+    cadaNavio(mundo, (j) => { if (!o.passou.has(j.id) && alcancou(o, j)) { o.passou.add(j.id); baterNoNavio(mundo, o); } });
     for (const i of mundo.inimigos) {
       if (i.chefe || i.tipo === 'tentaculo' || i.vida <= 0 || i.intangivel || INIMIGOS[i.tipo].voa || o.pegos.has(i.id) || !alcancou(o, i)) continue;
       o.pegos.add(i.id);

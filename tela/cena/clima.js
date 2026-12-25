@@ -1,4 +1,5 @@
 // O tempo: chuva, tempestade com raios, e a onda gigante.
+import { foco } from './foco.js';
 import { THREE, toon, peca, juntar, alturaMar, definirRelevo, ONDAS } from './base.js';
 import { criarLote } from './efeitos/lote.js';
 
@@ -446,7 +447,7 @@ export function criarClima(palco) {
       chuva.geo.instanceCount = Math.round(chuva.GOTAS * Math.min(1, a * (0.55 + 0.45 * (b / Math.max(a, 0.001)))));
       chuva.u.uForca.value = Math.min(1, a * 1.3);
       chuva.u.uVento.value = 5 + b * 13;
-      chuva.u.uFoco.value.set(mundo.jogador.x, mundo.jogador.z);
+      chuva.u.uFoco.value.set(foco(mundo).x, foco(mundo).z);
     }
 
     nuvens.limpar();
@@ -459,7 +460,7 @@ export function criarClima(palco) {
       for (let i = 0; i < 6; i++) {
         const x = ((((i * 0.381 + t * (0.011 + (i % 3) * 0.004)) % 1) + 1) % 1) * largo * 2 - largo;
         const s = 0.8 + acaso(i + 3) * 0.55;
-        nuvens.por(mundo.jogador.x + x, 17 + (i % 3) * 1.6, alto + 2.5 - (i % 2) * 4, s, s, s, i * 1.3);
+        nuvens.por(foco(mundo).x + x, 17 + (i % 3) * 1.6, alto + 2.5 - (i % 2) * 4, s, s, s, i * 1.3);
       }
     }
     nuvens.fechar();

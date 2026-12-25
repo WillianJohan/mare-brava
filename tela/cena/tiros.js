@@ -1,4 +1,6 @@
 // Projéteis, zonas e coletáveis. Só lê o estado.
+import { navioDe } from '../../nucleo/frota.js';
+import { foco } from './foco.js';
 import { THREE, toon, peca, juntar, alturaMar } from './base.js';
 import { criarColetaveis } from './efeitos/coletaveis.js';
 import { bola, caixa, cilindro, comBorda, cone, esfera, sombrear, toro } from './efeitos/formas.js';
@@ -105,7 +107,9 @@ export function criarTiros(palco) {
   }
 
   function projetil(p, mundo, t) {
-    const j = mundo.jogador;
+    // corrente e aves saem do navio de quem atirou; o que se desenha é o que está perto da câmera
+    const j = mundo.duelo && p.autor ? navioDe(mundo, p.autor) : mundo.jogador;
+    const perto = foco(mundo);
     let { x, z } = p;
     let y;
     let inclina = 0;
@@ -122,7 +126,7 @@ export function criarTiros(palco) {
       // onde vai cair
       chao.marca(MARCA.ANEL, para.x, para.z, 1.6 - u * 0.6, 1.6 - u * 0.6, 0, 0.22, p.dono === 'inimigo' ? MAGENTA : RASTRO, 0.3 + u * 0.45);
     } else y = alturaMar(x, z, t) * 0.5 + BASE;
-    if (Math.abs(x - j.x) > 70 || Math.abs(z - j.z) > 70) return;
+    if (Math.abs(x - perto.x) > 70 || Math.abs(z - perto.z) > 70) return;
     const vel = Math.hypot(p.vx, p.vz);
     const inimigo = p.dono === 'inimigo';
     const k = p.evoluido ? 1.25 : 1;

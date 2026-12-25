@@ -6,22 +6,28 @@ import { NAVIOS, navioPorId } from '../../nucleo/dados/navios.js';
 import { casco } from './casco.js';
 import { descreverModulo, el, fichas, moduloEvolui, relogio } from './comum.js';
 import { criarPainel } from './painel.js';
+import { criarTelasDeSala } from './sala.js';
 import { caveira, falaDoAlgoz, mapa } from './pirata.js';
 
+const PRAZO = 7; // segundos para a carta no duelo (nucleo/progresso.js)
 const TRAVA = 350; // ms sem aceitar toque depois de abrir: o dedo que pilotava não escolhe carta sem querer
 const maximo = (campo) => Math.max(...NAVIOS.map((n) => n[campo]));
+const MODOS = [['solo', '🧭 Solo', 'Você contra o mar'], ['coop', '🤝 Coop', 'Com amigos, contra o mar'], ['versus', '⚔️ Versus', 'Um contra o outro']];
 const BARRAS = [['Velocidade', 'velocidade'], ['Vida', 'vida'], ['Manobra', 'giro'], ['Armadura', 'armadura']];
 
 export function criarInterface(acoes) {
   const raiz = document.getElementById('telas');
   const painel = criarPainel(acoes);
-  let atual = null; // porto | escolha | pausa | fim
+  let atual = null; // porto | escolha | pausa | menu | sala | fim
+  let barraPrazo = null;
+  let escudo = null;
   let abertaEm = 0;
   let teclar = () => {};
 
   const livre = () => performance.now() - abertaEm >= TRAVA;
   function abrir(nome, ...filhos) {
     atual = nome;
+    barraPrazo = escudo = null;
     abertaEm = performance.now();
     document.body.classList.toggle('porto', nome === 'porto');
     raiz.className = nome;
@@ -55,7 +61,7 @@ export function criarInterface(acoes) {
   }
 
   // ---------- porto ----------
-  function porto({ nome, navio, recordes }) {
+  function porto({ nome, navio, recordes, modo }) {
     painel.mostrar(false);
     let indice = Math.max(0, NAVIOS.findIndex((n) => n.id === navio));
     const ficha = el('div', { class: 'ficha-navio', 'aria-live': 'polite' });
@@ -90,10 +96,19 @@ export function criarInterface(acoes) {
       desenhar();
       acoes.verNavio(NAVIOS[indice].id);
     };
-    const zarpar = () => acoes.jogar(NAVIOS[indice].id);
+    const dicaModo = el('p', { class: 'dica-modo', role: 'status' });
+    const modos = el('div', { class: 'modos' }, MODOS.map(([id, rotulo]) => el('button', { type: 'button', 'data-modo': id, ao: () => marcar(id) }, rotulo)));
+    const marcar = (id) => {
+      modo = MODOS.some(([m]) => m === id) ? id : 'solo';
+      for (const b of modos.children) b.setAttribute('aria-pressed', b.dataset.modo === modo);
+      dicaModo.textContent = MODOS.find(([m]) => m === modo)[2];
+      acoes.escolherModo(modo);
+    };
+    marcar(modo);
+    const zarpar = () => (modo === 'solo' ? acoes.jogar(NAVIOS[indice].id) : acoes.duelar(modo));
     const vista = el('div', { class: 'vista' }, botaoSom('redondo som'), nome ? el('button', { type: 'button', class: 'ola', 'aria-label': 'Trocar o nome', ao: () => batismo(nome) }, `🏴‍☠️ Capitão ${nome} ✎`) : null);
     const tela = el('div', { class: 'tela-porto' }, vista,
-      el('div', { class: 'quadro' }, el('div', { class: 'bandeira' }, caveira()), el('h1', { class: 'titulo' }, TITULO), corda(), ficha, el('button', { type: 'button', class: 'principal', id: 'jogar', ao: zarpar }, '⚓ Zarpar')));
+      el('div', { class: 'quadro' }, el('div', { class: 'bandeira' }, caveira()), el('h1', { class: 'titulo' }, TITULO), corda(), ficha, el('div', { class: 'escolha-modo' }, modos, dicaModo), el('button', { type: 'button', class: 'principal', id: 'jogar', ao: zarpar }, '⚓ Zarpar')));
     let inicio = null;
     tela.addEventListener('pointerdown', (e) => { inicio = { x: e.clientX, y: e.clientY }; });
     tela.addEventListener('pointerup', (e) => {
@@ -112,6 +127,14 @@ export function criarInterface(acoes) {
   }
 
   // ---------- cartas ----------
+  // a carta aberta não para o mar: a barrinha do prazo e, enquanto dura, o escudo
+  function linhaDoPrazo(mundo) {
+    if (!mundo.duelo) return { no: null, cheio: null, guarda: null };
+    const cheio = el('i');
+    const guarda = el('span', { class: 'escudo', role: 'img', 'aria-label': 'Protegido' }, '🛡️');
+    guarda.hidden = !(mundo.jogador.protegido > 0);
+    return { no: el('div', { class: 'linha-prazo' }, guarda, el('div', { class: 'barra prazo', 'aria-label': 'Tempo para escolher' }, cheio)), cheio, guarda };
+  }
   function dica(o, j) {
     if (o.tipo === 'modulo-novo' || o.tipo === 'modulo-nivel') {
       const p = moduloEvolui(o.id);
@@ -146,9 +169,12 @@ export function criarInterface(acoes) {
       ], () => tocar(i));
     });
     const trocar = botao('secundario', `🔄 Trocar cartas (${mundo.trocas})`, () => acoes.trocar(), { disabled: mundo.trocas <= 0 });
-    abrir('escolha', el('div', { class: `tela larga${bau ? ' do-bau' : ''}` },
+    const prazo = linhaDoPrazo(mundo);
+    abrir('escolha', el('div', { class: `tela larga${bau ? ' do-bau' : ''}${mundo.duelo ? ' no-mar' : ''}` },
       el('header', {}, el('h2', {}, bau ? '🎁 Baú do tesouro!' : `🏴‍☠️ Nível ${mundo.nivel}!`), el('p', {}, bau ? 'Saque o que quiser levar, capitão' : 'Escolha seu saque, capitão')),
+      prazo.no,
       el('div', { class: 'cartas' }, cartas), trocar));
+    ({ cheio: barraPrazo, guarda: escudo } = prazo);
     teclar = (e) => {
       const n = ['1', '2', '3'].indexOf(e.key);
       if (n >= 0 && livre()) tocar(n);
@@ -173,12 +199,14 @@ export function criarInterface(acoes) {
     });
     const ocupados = o.troca ? j.encaixes.filter((e) => o.encaixes.includes(e.id) && e.modulo) : [];
     const voltar = () => escolha(mundo);
+    const prazo = linhaDoPrazo(mundo);
     abrir('escolha', el('div', { class: 'tela lugar' },
-      el('header', {}, el('h2', {}, `${o.icone} ${o.nome}`), el('p', {}, o.troca ? 'Toque no encaixe que vai ser trocado' : 'Toque onde instalar')),
+      el('header', {}, el('h2', {}, `${o.icone} ${o.nome}`), el('p', {}, o.troca ? 'Toque no encaixe que vai ser trocado' : 'Toque onde instalar'), prazo.no),
       el('div', { class: 'conves' }, el('span', { class: 'rumo' }, '▲ proa'), desenho),
       el('div', { class: 'resto' },
         o.troca && el('p', { class: 'alerta' }, '⚠ A arma que sair perde todos os níveis: ', ocupados.map((e) => `${descreverModulo(e.modulo).icone} ${descreverModulo(e.modulo).nome} (nível ${e.modulo.nivel})`).join(', ')),
         botao('secundario', '‹ Voltar às cartas', voltar))));
+    ({ cheio: barraPrazo, guarda: escudo } = prazo);
     teclar = (e) => { if (e.code === 'Escape') voltar(); };
   }
 
@@ -239,8 +267,12 @@ export function criarInterface(acoes) {
     else if (e.code === 'Escape' || e.code === 'KeyP') acoes.pausar();
   });
 
+  const salas = criarTelasDeSala({ acoes, abrir: (nome, no) => { painel.mostrar(nome !== 'sala' && nome !== 'fim'); teclar = nome === 'menu' ? (e) => { if (e.code === 'Escape' || e.code === 'KeyP') acoes.continuar(); } : () => {}; abrir(nome, no); }, botao, botaoSom, atual: () => atual });
+
   return {
     batismo, porto, escolha, pausa, fim,
+    esperandoSala: salas.esperando, voltando: salas.voltando, sala: salas.sala, erroSala: salas.erro, menu: salas.menu, fimDuelo: salas.fimDuelo,
+    qual: () => atual,
     fechar() {
       atual = null;
       teclar = () => {};
@@ -249,7 +281,12 @@ export function criarInterface(acoes) {
       painel.mostrar(true);
     },
     aberta: () => raiz.childElementCount > 0,
-    atualizar(mundo, dt, direcional) { painel.atualizar(mundo, dt, direcional, !!atual); },
+    atualizar(mundo, dt, direcional, parada) {
+      if (barraPrazo) barraPrazo.style.transform = `scaleX(${Math.max(0, Math.min(1, mundo.jogador.prazo / PRAZO)).toFixed(3)})`;
+      if (escudo) escudo.hidden = !(mundo.jogador.protegido > 0);
+      // no duelo o mar não para debaixo das telas: o painel segue vivo
+      painel.atualizar(mundo, dt, direcional, !!atual && !mundo.duelo, parada);
+    },
     reagir(evento, mundo) { painel.reagir(evento, mundo); },
   };
 }

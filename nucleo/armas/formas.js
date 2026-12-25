@@ -219,7 +219,7 @@ function nova(ctx, dt) {
 
 // projéteis que vivem enquanto a arma existir; quem os move é passoProjeteis
 function orbita({ mundo, encaixe, modulo, n, dados }) {
-  const meus = mundo.projeteis.filter((p) => p.orbita?.encaixe === encaixe.id && p.orbita.modulo === modulo.id);
+  const meus = mundo.projeteis.filter((p) => p.orbita?.encaixe === encaixe.id && p.orbita.modulo === modulo.id && p.autor === mundo.jogador.id);
   while (meus.length < n.quantidade) {
     const p = disparar(mundo, {
       tipo: dados.projetil, x: mundo.jogador.x, z: mundo.jogador.z, vida: Infinity,

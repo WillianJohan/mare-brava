@@ -5,6 +5,8 @@ import { passoClima } from './clima.js';
 import { passoColeta } from './coleta.js';
 import { CONFIG } from './config.js';
 import { navioPorId } from './dados/navios.js';
+import { COOP, DUELO, configDoDuelo, criarAlvo, encerrar, lemeDe, passoDuelo } from './duelo.js';
+import { cadaNavio } from './frota.js';
 import { VOLTA } from './geometria.js';
 import { montarGrade } from './grade.js';
 import { passoInimigos, passoRoteiro } from './inimigos.js';
@@ -25,28 +27,54 @@ function criarIlhas(sorte, { raio, ilhas, livreNoCentro, avisoMinas }) {
   return saida;
 }
 
-export function criarMundo({ semente = Date.now(), navio = 'andorinha' } = {}) {
+// o que é de cada navio; `mundo.xp`, `mundo.nivel`... são atalhos para os do navio da vez
+const DO_NAVIO = ['nivel', 'xp', 'opcoes', 'origemOpcoes', 'trocas', 'bausPendentes', 'abates', 'danoCausado', 'perigoMinas', 'algoz'];
+const ATALHOS = Object.fromEntries(DO_NAVIO.map((campo) => [campo, {
+  enumerable: true, get() { return this.jogador[campo]; }, set(valor) { this.jogador[campo] = valor; },
+}]));
+
+function criarNavio({ id = 1, nome = '', navio }, x = 0, z = 0) {
+  const j = {
+    id, nome, navio, estagio: 1, x, z, rumo: x || z ? Math.atan2(-z, -x) : 0, vel: 0, vx: 0, vz: 0, curva: 0, vida: 1, vidaMax: 0,
+    invulneravel: 1, vento: 0, lento: 0, passivos: {}, encaixes: [],
+    nivel: 1, xp: 0, opcoes: [], origemOpcoes: '', trocas: CONFIG.nivel.trocas, bausPendentes: 0, abates: 0, danoCausado: 0, perigoMinas: 0, algoz: '',
+    // só no duelo: segundos até voltar ao mar, de proteção, para escolher a carta e até poder abrir outra; quantos rivais afundou
+    vidas: 1, afundado: 0, protegido: 0, prazo: 0, folga: 0, escudoEm: 0, afundou: 0, quedas: 0, saiu: false, agressor: null, entrada: { x: 0, z: 0 },
+  };
+  j.alvo = criarAlvo(j);
+  return j;
+}
+
+// duelo: null ou [{ id (1..4), nome, navio }]; `eu` é o id de quem joga neste aparelho
+export function criarMundo({ semente = Date.now(), navio = 'andorinha', duelo = null, modo = 'versus', eu = 1 } = {}) {
   let ultimoId = 0;
   const sorte = criarAleatorio(semente);
-  const dados = navioPorId(navio);
+  const config = duelo ? configDoDuelo(modo) : CONFIG;
+  const jogadores = duelo ? duelo.map((d, k) => {
+    const a = (k * VOLTA) / duelo.length;
+    const longe = modo === 'coop' ? COOP.largada : DUELO.raio * DUELO.largada;
+    return criarNavio(d, Math.cos(a) * longe, Math.sin(a) * longe);
+  }) : [criarNavio({ navio })];
   const mundo = {
-    config: CONFIG, sorte, novoId: () => ++ultimoId,
+    config, sorte, novoId: () => ++ultimoId,
     estado: 'jogando', // jogando | escolha | fim
-    resultado: null, algoz: '', // resultado: vitoria | naufragio | minas
-    tempo: 0, nivel: 1, xp: 0, opcoes: [], origemOpcoes: '', trocas: CONFIG.nivel.trocas, bausPendentes: 0,
-    abates: 0, chefesVencidos: 0, danoCausado: 0, perigoMinas: 0,
-    jogador: {
-      navio, estagio: 1, x: 0, z: 0, rumo: 0, vel: 0, vx: 0, vz: 0, curva: 0, vida: 1, vidaMax: 0,
-      invulneravel: 1, vento: 0, lento: 0, passivos: {}, encaixes: [],
-    },
-    inimigos: [], projeteis: [], zonas: [], coletaveis: [], ilhas: criarIlhas(sorte, CONFIG.mapa),
+    resultado: null, // vitoria | naufragio | minas | duelo
+    tempo: 0, chefesVencidos: 0,
+    duelo: duelo && { modo, vez: 0, vencedor: 0 },
+    jogadores, jogador: jogadores.find((j) => j.id === eu) ?? jogadores[0],
+    inimigos: [], projeteis: [], zonas: [], coletaveis: [], ilhas: criarIlhas(sorte, config.mapa),
     clima: { tipo: '', forca: 0 }, ondas: [], tesouro: null, mare: null, // nucleo/clima.js, tesouro.js e mares.js
     roteiro: {}, // memória do roteiro de ondas
     grade: null, eventos: [],
   };
-  recalcular(mundo);
-  mundo.jogador.vida = mundo.jogador.vidaMax;
-  instalar(mundo.jogador.encaixes.find((e) => e.id === dados.inicial[0]), dados.inicial[1]);
+  Object.defineProperties(mundo, ATALHOS);
+  for (const j of jogadores) {
+    recalcular(mundo, j);
+    j.vida = j.vidaMax;
+    const { inicial } = navioPorId(j.navio);
+    instalar(j.encaixes.find((e) => e.id === inicial[0]), inicial[1]);
+    if (duelo) Object.assign(j, { vidas: DUELO.vidas, protegido: DUELO.protecao });
+  }
   mundo.grade = montarGrade([]);
   return mundo;
 }
@@ -54,13 +82,22 @@ export function criarMundo({ semente = Date.now(), navio = 'andorinha' } = {}) {
 // entrada: { x, z } de -1 a 1 no plano do mundo (z negativo é "para cima" na tela)
 export function passo(mundo, entrada, dt) {
   if (mundo.estado !== 'jogando') return;
+  const eu = mundo.jogador;
+  eu.entrada = entrada;
+  andar(mundo, dt);
+  if (mundo.duelo) encerrar(mundo); // depois de tudo, para dois que afundam juntos empatarem
+  mundo.jogador = eu; // os sistemas trocam de navio pelo caminho
+}
+
+function andar(mundo, dt) {
   mundo.tempo += dt;
-  passoJogador(mundo, entrada, dt);
+  if (mundo.duelo) passoDuelo(mundo, dt);
+  cadaNavio(mundo, (j) => passoJogador(mundo, lemeDe(j, j.entrada), dt));
   if (mundo.estado !== 'jogando') return;
   passoRoteiro(mundo, dt);
   passoInimigos(mundo, dt);
   mundo.grade = montarGrade(mundo.inimigos);
-  passoArmas(mundo, dt);
+  cadaNavio(mundo, () => passoArmas(mundo, dt));
   passoProjeteis(mundo, dt);
   passoZonas(mundo, dt);
   mundo.inimigos = mundo.inimigos.filter((i) => i.vida > 0 && !i.fora);
@@ -69,6 +106,7 @@ export function passo(mundo, entrada, dt) {
   passoTesouro(mundo, dt);
   passoMares(mundo, dt);
   if (mundo.estado !== 'jogando') return;
-  passoColeta(mundo, dt);
-  passoProgresso(mundo);
+  for (const c of mundo.coletaveis) c.idade += dt;
+  cadaNavio(mundo, () => passoColeta(mundo, dt));
+  cadaNavio(mundo, () => passoProgresso(mundo));
 }

@@ -2,6 +2,7 @@
 import { INIMIGOS } from './dados/inimigos.js';
 import { ROTEIRO, curva } from './dados/roteiro.js';
 import { soltar } from './coleta.js';
+import { cadaNavio, revezar } from './frota.js';
 import { VOLTA } from './geometria.js';
 import { livre, nascer, pontoNoAnel } from './inimigos.js';
 
@@ -42,7 +43,8 @@ export function passoMares(mundo, dt) {
   const { tipo } = mares.shift();
   mundo.mare = { tipo, resta: ROTEIRO.mares[tipo].dura };
   mundo.eventos.push({ tipo: 'mare', mare: tipo });
-  COMECAR[tipo](mundo);
+  if (tipo === 'carga') cadaNavio(mundo, () => COMECAR.carga(mundo));
+  else { revezar(mundo); COMECAR[tipo](mundo); }
   // as que venceram durante a espera não vêm em fila
   for (const m of mares) m.t = Math.max(m.t, mundo.tempo + 45);
 }

@@ -1,4 +1,5 @@
 // Todo o som é sintetizado aqui: efeitos curtos, mar ao fundo e uma marujada tocada nota a nota.
+import { PESSOAIS, alheio, foco } from './cena/foco.js';
 import { guardar, ler } from './memoria.js';
 
 const VOZES = 28; // fontes tocando ao mesmo tempo; acima disso os efeitos comuns se calam
@@ -32,6 +33,8 @@ export function criarSom() {
   let ligado = ler('som', true) !== false;
   let ctx = null;
   let saida, efeitos, musicas, mar, ruido;
+  let porta = null; // por onde saem os efeitos: os do rival vão por uma mais baixa
+  let distantes = [];
   let vozes = 0;
   const ultimo = new Map();
   let faixa = null; // porto | partida | fim
@@ -68,6 +71,8 @@ export function criarSom() {
     };
     saida = canal(ligado ? 1 : 0, limite);
     efeitos = canal(0.8);
+    porta = efeitos;
+    distantes = [canal(0.36), canal(0.17), canal(0.07)]; // rival perto, à vista e longe
     musicas = canal(0.3);
     mar = canal(0.05);
     ruido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -130,7 +135,7 @@ export function criarSom() {
     fonte.stop(t + dur + 0.02);
   }
   // uma nota que pode escorregar de `de` até `para` (Hz)
-  function tom(de, { para = de, dur = 0.15, volume = 0.3, tipo = 'sine', em = 0, ataque = 0.008, destino = efeitos, corte = 0 } = {}) {
+  function tom(de, { para = de, dur = 0.15, volume = 0.3, tipo = 'sine', em = 0, ataque = 0.008, destino = porta, corte = 0 } = {}) {
     const t = ctx.currentTime + em;
     const o = ctx.createOscillator();
     o.type = tipo;
@@ -147,7 +152,7 @@ export function criarSom() {
     } else o.connect(g);
     soltar(o, nos, t, dur);
   }
-  function chiado(de, { para = de, dur = 0.2, volume = 0.3, filtro = 'lowpass', q = 1, em = 0, ataque = 0.005, destino = efeitos } = {}) {
+  function chiado(de, { para = de, dur = 0.2, volume = 0.3, filtro = 'lowpass', q = 1, em = 0, ataque = 0.005, destino = porta } = {}) {
     const t = ctx.currentTime + em;
     const s = ctx.createBufferSource();
     s.buffer = ruido;
@@ -246,7 +251,21 @@ export function criarSom() {
     },
     'chefe-morto': () => arpejo([62, 66, 69, 74], 0.13, { em: 0.3, dur: 0.4, volume: 0.2, tipo: 'square', corte: 2000 }),
     onda: () => { for (const em of [0, 0.16, 0.32]) tom(130, { para: 60, em, dur: 0.14, volume: 0.35 }); },
+    // um navio vai ao fundo: estrondo, madeira partindo e o casco gemendo
+    afundou: () => {
+      estouro(1.5);
+      chiado(2600, { para: 400, dur: 0.5, volume: 0.35, filtro: 'bandpass', q: 1.4, em: 0.12 });
+      tom(220, { para: 38, em: 0.25, dur: 1.3, volume: 0.3, tipo: 'sawtooth', corte: 500, ataque: 0.1 });
+      for (let i = 0; i < 4; i++) tom(300 - i * 40, { para: 520 - i * 40, em: 0.6 + i * 0.16, dur: 0.1, volume: 0.09 });
+    },
+    voltou: () => arpejo([72, 79], 0.14, { dur: 0.5, volume: 0.18, tipo: 'triangle' }),
     fim: (e) => {
+      if (e.resultado === 'duelo' && e.venceu) {
+        arpejo([67, 67, 67, 72, 76, 79, 76, 79, 84], 0.11, { dur: 0.26, volume: 0.22, tipo: 'square', corte: 2800 });
+        arpejo([48, 55, 60, 64, 72], 0, { em: 1, dur: 1.6, volume: 0.15, tipo: 'sawtooth', corte: 1400 });
+        moedas(10, 1.05);
+        return;
+      }
       if (e.resultado === 'vitoria') {
         arpejo([67, 72, 76, 79, 76, 79, 84], 0.13, { dur: 0.3, volume: 0.22, tipo: 'square', corte: 2600 });
         arpejo([48, 55, 64, 72], 0, { em: 0.95, dur: 1.4, volume: 0.16, tipo: 'sawtooth', corte: 1400 });
@@ -257,7 +276,7 @@ export function criarSom() {
     },
   };
   // os raros e importantes tocam mesmo com tudo ocupado
-  const SEMPRE = new Set(['nivel', 'bau', 'estagio', 'evolucao', 'elite-chegou', 'chefe-chegou', 'chefe-morto', 'fim', 'dano-jogador', 'relampago', 'onda-gigante', 'onda-surfada', 'onda-bateu', 'tesouro-surgiu', 'tesouro-conquistado', 'tesouro-perdido']);
+  const SEMPRE = new Set(['nivel', 'bau', 'estagio', 'evolucao', 'elite-chegou', 'chefe-chegou', 'chefe-morto', 'fim', 'afundou', 'voltou', 'dano-jogador', 'relampago', 'onda-gigante', 'onda-surfada', 'onda-bateu', 'tesouro-surgiu', 'tesouro-conquistado', 'tesouro-perdido']);
 
   function nota(midi, t, dur, volume, tipo, corte) {
     tom(hz(midi), { em: Math.max(0, t - ctx.currentTime), dur, volume, tipo, corte, destino: musicas, ataque: 0.02 });
@@ -355,7 +374,7 @@ export function criarSom() {
 
     // duas notas graves que apertam o passo quando a barbatana chega perto
     if (ronda && livre && agora >= tema) {
-      const perto = Math.max(0, Math.min(1, 1 - (Math.hypot(ronda.x - visto.jogador.x, ronda.z - visto.jogador.z) - 8) / 30));
+      const perto = Math.max(0, Math.min(1, 1 - (Math.hypot(ronda.x - foco(visto).x, ronda.z - foco(visto).z) - 8) / 30));
       const passo = ronda.acao === 'mirando' ? 0.22 : 0.62 - perto * 0.3;
       const nota = { dur: passo * 0.9, tipo: 'sawtooth', corte: 520, ataque: 0.04, destino: efeitos };
       tom(hz(38), { ...nota, volume: 0.3 });
@@ -403,12 +422,25 @@ export function criarSom() {
       else if (evento.tipo === 'chefe-morto') chefe = !!mundo?.inimigos.some((i) => i.chefe && i.vida > 0);
       const efeito = EFEITOS[evento.tipo];
       if (!efeito || !ctx || !ligado || ctx.state !== 'running') return;
+      // o 'fim' é de todos: o `quem` dele é de quem perdeu
+      const doRival = evento.tipo !== 'fim' && !!mundo?.duelo && alheio(evento, mundo);
+      // cartas, pérolas e que tais do rival não se ouvem (o casco apanhando, sim)
+      if (doRival && evento.tipo !== 'dano-jogador' && (PESSOAIS.has(evento.tipo) || evento.tipo === 'voltou')) return;
       if (!SEMPRE.has(evento.tipo) && vozes >= VOZES) return;
-      const chave = evento.tipo === 'tiro' ? `tiro ${evento.arma}` : evento.tipo === 'coleta' ? `coleta ${evento.item}` : evento.tipo;
+      let chave = evento.tipo === 'tiro' ? `tiro ${evento.arma}` : evento.tipo === 'coleta' ? `coleta ${evento.item}` : evento.tipo;
       const agora = ctx.currentTime;
+      if (doRival) chave += ' rival';
       if (agora - (ultimo.get(chave) ?? -1) < (ESPERA[evento.tipo] ?? 0.05)) return;
       ultimo.set(chave, agora);
-      efeito(evento);
+      porta = efeitos;
+      // o que é do rival chega mais baixo com a distância; um navio afundando se ouve sempre bem
+      if (doRival && evento.x !== undefined) {
+        const eu = foco(mundo);
+        const d = Math.hypot(evento.x - eu.x, evento.z - eu.z);
+        porta = evento.tipo === 'afundou' ? (d < 45 ? efeitos : distantes[0]) : distantes[d < 18 ? 0 : d < 45 ? 1 : 2];
+      }
+      efeito(mundo?.duelo && evento.tipo === 'fim' ? { ...evento, venceu: mundo.duelo.vencedor === mundo.jogador.id } : evento);
+      porta = efeitos;
     },
     musica(estado) {
       if (estado === faixa && estado !== 'partida') return;

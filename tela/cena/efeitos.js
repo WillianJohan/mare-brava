@@ -3,6 +3,8 @@ import { THREE, toon, peca, juntar, alturaMar } from './base.js';
 import { MARCA, criarLote, criarMarcas } from './efeitos/lote.js';
 import { bola, caixa, cilindro, coracao, estrela, gota } from './efeitos/formas.js';
 import { criarNumeros } from './efeitos/numeros.js';
+import { PESSOAIS, alheio, foco } from './foco.js';
+import { navioDe } from '../../nucleo/frota.js';
 
 const TETO = 700;
 const PI = Math.PI;
@@ -21,7 +23,10 @@ const PIPOCOS = { canhao: 3, metralha: 3, morteiro: 3, sifao: 1, vigia: 2 }; // 
 
 const r = (a, b) => a + Math.random() * (b - a);
 
-export function criarEfeitos(palco) {
+export function criarEfeitos(base) {
+  // o que acontece só com um rival não sacode a minha tela
+  let calado = false;
+  const palco = { ...base, tremer: (forca) => { if (!calado) base.tremer(forca); } };
   const { cena } = palco;
   const tempo = { value: 0 };
   const liso = (opcoes) => new THREE.MeshBasicMaterial({ vertexColors: true, ...opcoes });
@@ -191,7 +196,8 @@ export function criarEfeitos(palco) {
   const REAGIR = {
     tiro(e, mundo) {
       const fumo = PIPOCOS[e.arma] ?? 0;
-      const y = 1.3 * (mundo.jogador.escala ?? 1);
+      const j = navioDe(mundo, e.quem);
+      const y = 1.3 * (j.escala ?? 1);
       const dx = Math.cos(e.rumo);
       const dz = Math.sin(e.rumo);
       const clarao = novo('estalo', e.x + dx * 0.5, y, e.z + dz * 0.5, C.amarelo, fumo ? 1.1 : 0.55, fumo ? 1.5 : 0.7, 0.09);
@@ -199,7 +205,7 @@ export function criarEfeitos(palco) {
       if (gasto > 160) return;
       for (let i = 0; i < fumo; i++) {
         const p = novo('luz', e.x + dx * i * 0.4, y, e.z + dz * i * 0.4, C.fumacaClara, 0.3, r(0.65, 0.95), r(0.35, 0.6));
-        p.vx = dx * r(2, 6) + r(-1, 1) + mundo.jogador.vx * 0.6; p.vz = dz * r(2, 6) + r(-1, 1) + mundo.jogador.vz * 0.6; p.vy = r(0.4, 1.4); p.arrasto = 4; p.alfa = 0.6; p.some = 0.6;
+        p.vx = dx * r(2, 6) + r(-1, 1) + j.vx * 0.6; p.vz = dz * r(2, 6) + r(-1, 1) + j.vz * 0.6; p.vy = r(0.4, 1.4); p.arrasto = 4; p.alfa = 0.6; p.some = 0.6;
       }
     },
     acerto(e) {
@@ -238,7 +244,7 @@ export function criarEfeitos(palco) {
       faiscas(e.x, 1.5, e.z, C.branco, 8, R * 3, 0.6);
     },
     chama(e, mundo) {
-      const j = mundo.jogador;
+      const j = navioDe(mundo, e.quem);
       const n = gasto > 200 ? 3 : 8;
       for (let i = 0; i < n; i++) {
         const a = e.rumo + r(-0.5, 0.5) * e.arco;
@@ -277,7 +283,7 @@ export function criarEfeitos(palco) {
       s.alfa = 0.8; s.wz = 6;
       if (!xp) faiscas(e.x, 1.4, e.z, c, 8, 10, 0.7);
     },
-    nivel(e, mundo) { festa(mundo.jogador.x, mundo.jogador.z, false); },
+    nivel(e, mundo) { const j = navioDe(mundo, e.quem); festa(j.x, j.z, false); },
     estagio(e) { festa(e.x, e.z, true); respingo(e.x, e.z, 24, 11, 0.45); },
     evolucao(e) {
       festa(e.x, e.z, true);
@@ -305,7 +311,7 @@ export function criarEfeitos(palco) {
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * TAU;
         const p = novo('estrela', e.x + Math.cos(a) * 3, y + r(-1, 2), e.z + Math.sin(a) * 3, i % 3 ? C.branco : C.amarelo, r(0.7, 1.3), 0.1, r(0.6, 1.1));
-        p.vx = Math.cos(a) * 6 + mundo.jogador.vx * 0.5; p.vz = Math.sin(a) * 6 + mundo.jogador.vz * 0.5; p.vy = r(1, 6); p.arrasto = 2; p.wz = r(-5, 5); p.atraso = r(0, 0.2);
+        p.vx = Math.cos(a) * 6 + navioDe(mundo, e.quem).vx * 0.5; p.vz = Math.sin(a) * 6 + navioDe(mundo, e.quem).vz * 0.5; p.vy = r(1, 6); p.arrasto = 2; p.wz = r(-5, 5); p.atraso = r(0, 0.2);
       }
       for (let i = 0; i < 26; i++) {
         const p = novo('luz', e.x + r(-3.5, 3.5), r(0.5, 3), e.z + r(-3.5, 3.5), C.agua, r(0.3, 0.5), r(0.8, 1.4), r(0.5, 1));
@@ -358,7 +364,20 @@ export function criarEfeitos(palco) {
       }
       fumaca(e.x, 2, e.z, C.fumaca, 8, 3, 1.4);
     },
-    fim(e) {
+    afundou(e, mundo) {
+      grandeFinal(e.x, e.z, 3.5);
+      pedacos('lasca', e.x, 2, e.z, C.madeiraEscura, 20, 11, 0.45);
+      const perto = 1 - Math.hypot(e.x - foco(mundo).x, e.z - foco(mundo).z) / 60;
+      if (perto > 0) base.tremer(2.2 * perto);
+    },
+    voltou(e) {
+      respingo(e.x, e.z, 30, 10, 0.4);
+      anel(e.x, e.z, 2, 10, 0.7, C.ciano, 0.2, 0.9);
+      faiscas(e.x, 3, e.z, C.creme, 10, 10, 0.8);
+    },
+    fim(e, mundo) {
+      // no duelo os fogos são de quem venceu; o naufrágio já teve a sua explosão
+      if (e.resultado === 'duelo') { const j = navioDe(mundo, e.vencedor ?? mundo.duelo.vencedor); e = { ...e, resultado: 'vitoria', x: j.x, z: j.z }; }
       if (e.resultado !== 'vitoria') { grandeFinal(e.x, e.z, 5); palco.tremer(2.2); return; }
       for (let i = 0; i < 10; i++) {
         const x = e.x + r(-14, 14);
@@ -378,10 +397,11 @@ export function criarEfeitos(palco) {
     },
   };
 
-  let proa = 0;
-  let popa = 0;
-  function esteira(mundo, dt) {
-    const j = mundo.jogador;
+  const proas = [0, 0, 0, 0];
+  const popas = [0, 0, 0, 0];
+  function esteira(j, dt, n) {
+    let proa = proas[n];
+    let popa = popas[n];
     const vel = Math.hypot(j.vx, j.vz);
     if (vel < 3) return;
     const c = Math.cos(j.rumo);
@@ -404,11 +424,13 @@ export function criarEfeitos(palco) {
       const p = novo('luz', j.x + c * lx - s * lz, 0.2, j.z + s * lx + c * lz, C.agua, r(0.25, 0.45), r(0.6, 0.9), r(0.4, 0.7));
       p.ey = 0.4; p.alfa = 0.45; p.some = 0.8; p.mar = true;
     }
+    proas[n] = proa;
+    popas[n] = popa;
   }
 
   function particulas(mundo, dt, t) {
     const camera = palco.camera;
-    const j = mundo.jogador;
+    const j = foco(mundo);
     for (const p of pool) {
       if (!p.vivo) continue;
       if (p.atraso > 0) { p.atraso -= dt; continue; }
@@ -485,7 +507,8 @@ export function criarEfeitos(palco) {
     atualizar(mundo, dt, t) {
       tempo.value = t;
       for (const l of listaLotes) l.limpar();
-      esteira(mundo, dt);
+      const eu = foco(mundo);
+      mundo.jogadores.forEach((j, n) => { if (j === eu || (j.afundado <= 0 && Math.abs(j.x - eu.x) < 60 && Math.abs(j.z - eu.z) < 60)) esteira(j, dt, n); });
       particulas(mundo, dt, t);
       relampagos(dt, t);
       circulos(dt);
@@ -494,7 +517,12 @@ export function criarEfeitos(palco) {
       gasto = 0;
       estalos = 0;
     },
-    reagir(evento, mundo) { REAGIR[evento.tipo]?.(evento, mundo); },
+    reagir(evento, mundo) {
+      calado = PESSOAIS.has(evento.tipo) && alheio(evento, mundo);
+      // pérolas e corações do rival não interessam a ninguém
+      if (!calado || (evento.tipo !== 'coleta' && evento.tipo !== 'cura')) REAGIR[evento.tipo]?.(evento, mundo);
+      calado = false;
+    },
     recomecar() {
       for (const p of pool) { p.vivo = false; p.segue = false; }
       for (const a of aneis) a.vivo = false;

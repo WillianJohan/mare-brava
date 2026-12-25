@@ -1,4 +1,5 @@
 // O que cai no mar: gira, boia e salta ao nascer.
+import { foco } from '../foco.js';
 import { THREE, toon, peca, juntar, alturaMar } from '../base.js';
 import { MARCA, criarLote, criarMarcas } from './lote.js';
 import { bola, caixa, cilindro, comBorda, coracao, esfera, sombrear, toro } from './formas.js';
@@ -73,7 +74,7 @@ export function criarColetaveis(palco, tempo) {
   return {
     atualizar(mundo, t) {
       for (const l of lotes) l.limpar();
-      const j = mundo.jogador;
+      const j = foco(mundo);
       for (const c of mundo.coletaveis) {
         if (Math.abs(c.x - j.x) > 65 || Math.abs(c.z - j.z) > 65) continue;
         const salto = Math.min(1, c.idade / 0.45);

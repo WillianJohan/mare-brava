@@ -1,5 +1,6 @@
-// O navio do jogador: casco (cascos.js), módulos nos encaixes (pecas-modulos.js) e o jeito de se mexer.
-import { THREE, boiar, contorno, juntar, peca, toon } from './base.js';
+// Os navios: casco (cascos.js), módulos nos encaixes (pecas-modulos.js) e o jeito de se mexer.
+import { THREE, alturaMar, boiar, contorno, juntar, peca, toon } from './base.js';
+import { corDe, foco } from './foco.js';
 import { mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
 import { navioPorId } from '../../nucleo/dados/navios.js';
 import { construirCasco } from './cascos.js';
@@ -7,31 +8,34 @@ import { baseVazia, cesto, construirModulo, plataforma } from './pecas-modulos.j
 
 const VAGAS = 16;
 const COICE = 0.28;
-const BAFOS = 24;
+const BAFOS = 24; // por navio
+const NAVIOS = 4;
+const LONGE = 80; // além disso o rival está fora da tela e não é desenhado
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// deslocamento e inchaço de cada peça, para o coice sem uma malha por módulo
-const uCoice = { value: Array.from({ length: VAGAS }, () => new THREE.Vector4()) };
-const uCentro = { value: Array.from({ length: VAGAS }, () => new THREE.Vector3()) };
 const CABECA = `attribute float vaga;\nuniform vec4 uCoice[${VAGAS}];\nuniform vec3 uCentro[${VAGAS}];\n`;
 const MEXE = 'int v = int(vaga + 0.5);\ntransformed = uCentro[v] + (transformed - uCentro[v]) * (1.0 + uCoice[v].w) + uCoice[v].xyz;';
-
-function comCoice(material, extra = '', id = 'coice') {
-  material.onBeforeCompile = (s) => {
-    s.uniforms.uCoice = uCoice;
-    s.uniforms.uCentro = uCentro;
-    s.vertexShader = CABECA + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${extra}\n${MEXE}`);
-  };
-  material.customProgramCacheKey = () => id;
-  return material;
-}
 
 function marcar(pecas, vaga) {
   for (const g of pecas) g.setAttribute('vaga', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(vaga), 1));
   return pecas;
 }
 
-export function criarNavio(palco) {
+// um desenhador por navio: cada um tem os seus uniforms de coice e os seus materiais que piscam
+function criarDesenho(palco, fumo) {
+  // deslocamento e inchaço de cada peça, para o coice sem uma malha por módulo
+  const uCoice = { value: Array.from({ length: VAGAS }, () => new THREE.Vector4()) };
+  const uCentro = { value: Array.from({ length: VAGAS }, () => new THREE.Vector3()) };
+  function comCoice(material, extra = '', id = 'coice') {
+    material.onBeforeCompile = (s) => {
+      s.uniforms.uCoice = uCoice;
+      s.uniforms.uCentro = uCentro;
+      s.vertexShader = CABECA + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${extra}\n${MEXE}`);
+    };
+    material.customProgramCacheKey = () => id;
+    return material;
+  }
+
   const grupo = new THREE.Group();
   const corpo = new THREE.Group();
   grupo.add(corpo);
@@ -56,15 +60,6 @@ export function criarNavio(palco) {
   };
   matPano.customProgramCacheKey = () => 'pano';
 
-  // fumaça do casco avariado e das chaminés, solta no mundo
-  const fumaca = new THREE.InstancedMesh(juntar([peca(new THREE.IcosahedronGeometry(0.34, 0), '#ffffff')]), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }), BAFOS);
-  fumaca.frustumCulled = false;
-  const bafos = Array.from({ length: BAFOS }, () => ({ x: 0, y: -9, z: 0, idade: 9, dura: 1, tam: 1 }));
-  const falso = new THREE.Object3D();
-  const cinza = new THREE.Color();
-  for (let i = 0; i < BAFOS; i++) fumaca.setColorAt(i, cinza);
-  palco.cena.add(fumaca);
-
   const doNavio = [matCasco, matPecas, matPano];
   let casco = null; // malhas do casco atual
   let pecas = null; // malhas dos módulos
@@ -79,7 +74,7 @@ export function criarNavio(palco) {
   let velAntes = 0;
   let empina = 0;
   let fim = 0;
-  let proximoBafo = 0;
+  let fundo = 0; // há quanto tempo está indo ao fundo, no duelo
   let espera = 0;
 
   function descartar(malhas) {
@@ -170,64 +165,31 @@ export function criarNavio(palco) {
     if (luz.length) por(pecas, new THREE.Mesh(juntar(luz), matLuzPecas));
   }
 
-  function bafo(x, y, z, tom, tam, dura) {
-    const b = bafos[proximoBafo];
-    const i = proximoBafo;
-    proximoBafo = (proximoBafo + 1) % BAFOS;
-    b.x = x + (Math.random() - 0.5) * 0.3;
-    b.y = y;
-    b.z = z + (Math.random() - 0.5) * 0.3;
-    b.idade = 0;
-    b.dura = dura;
-    b.tam = tam;
-    fumaca.setColorAt(i, cinza.setScalar(tom));
-    fumaca.instanceColor.needsUpdate = true;
-  }
-
-  function animarFumaca(dt) {
-    for (let i = 0; i < BAFOS; i++) {
-      const b = bafos[i];
-      b.idade += dt;
-      const u = b.idade / b.dura;
-      if (u >= 1) falso.scale.setScalar(0);
-      else {
-        b.y += dt * 1.5;
-        b.x += dt * 0.3;
-        falso.position.set(b.x, b.y, b.z);
-        falso.scale.setScalar(b.tam * Math.sin(Math.PI * (0.15 + u * 0.85)) * (0.6 + u));
-        falso.rotation.set(i + u, i * 2, 0);
-      }
-      falso.updateMatrix();
-      fumaca.setMatrixAt(i, falso.matrix);
-    }
-    fumaca.instanceMatrix.needsUpdate = true;
-  }
-
   // ponto do convés (coordenadas do casco) no mundo, sem a inclinação
   function soltar(j, x, y, z, tom, tam, dura) {
     const c = Math.cos(j.rumo);
     const s = Math.sin(j.rumo);
-    bafo(j.x + (x * c - z * s) * escala, grupo.position.y + y * escala, j.z + (x * s + z * c) * escala, tom, tam * escala, dura);
+    fumo.bafo(j.x + (x * c - z * s) * escala, grupo.position.y + y * escala, j.z + (x * s + z * c) * escala, tom, tam * escala, dura);
   }
 
   return {
-    recomecar(mundo) {
-      const j = mundo.jogador;
+    grupo,
+    esconder() { grupo.visible = false; navio = null; },
+
+    recomecar(j) {
       navio = navioPorId(j.navio);
       montarCasco(j);
       montarModulos(j);
       escala = j.escala;
-      impulso = pisca = velAntes = empina = fim = 0;
-      for (const b of bafos) b.idade = 9;
+      impulso = pisca = velAntes = empina = fim = fundo = 0;
       grupo.visible = true;
       corpo.visible = true;
     },
 
-    reagir(evento, mundo) {
+    reagir(evento, j) {
       if (evento.tipo === 'dano-jogador') pisca = 0.4;
       else if (evento.tipo === 'evolucao') impulso += 1.6;
       else if (evento.tipo === 'tiro') {
-        const j = mundo.jogador;
         const i = typeof evento.encaixe === 'number' ? evento.encaixe : j.encaixes.findIndex((e) => e.id === (evento.encaixe?.id ?? evento.encaixe));
         if (i < 0 || !j.encaixes[i]) return;
         const rel = (evento.rumo ?? j.rumo + j.encaixes[i].angulo) - j.rumo;
@@ -240,9 +202,8 @@ export function criarNavio(palco) {
       }
     },
 
-    atualizar(mundo, dt, t) {
-      const j = mundo.jogador;
-      if (!navio) return;
+    atualizar(mundo, j, dt, t) {
+      if (!navio || navio.id !== j.navio) this.recomecar(j);
       if (j.estagio !== estagio) {
         montarCasco(j);
         montarModulos(j);
@@ -259,17 +220,23 @@ export function criarNavio(palco) {
       empina += (limitar(aceleracao * 0.022, -0.09, 0.16) - empina) * Math.min(1, dt * 5);
 
       fim = mundo.estado === 'fim' && mundo.resultado !== 'vitoria' ? fim + dt : 0;
-      const naufraga = fim > 0 && mundo.resultado === 'naufragio';
-      boiar(grupo, j.x, j.z, j.rumo, t, { meioComprimento: j.comprimento / 2, meiaLargura: j.largura / 2, forca: 0.7, afundar: naufraga ? fim * fim * 1.1 : 0 });
+      fundo = mundo.duelo && j.afundado > 0 ? fundo + dt : 0;
+      const afunda = fundo || (mundo.resultado === 'naufragio' ? fim : 0);
+      const naufraga = afunda > 0;
+      boiar(grupo, j.x, j.z, j.rumo, t, { meioComprimento: j.comprimento / 2, meiaLargura: j.largura / 2, forca: 0.7, afundar: afunda * afunda * 1.1 });
       const rapidez = limitar(j.vel / navio.velocidade, 0, 1.4);
       grupo.rotation.x -= j.curva * 0.22 * Math.min(1, rapidez);
       grupo.rotation.z += empina + rapidez * 0.025;
       if (naufraga) {
-        grupo.rotation.y += fim * fim * 1.6;
-        grupo.rotation.x += fim * 0.45;
-        grupo.rotation.z -= fim * 0.3;
+        grupo.rotation.y += afunda * afunda * 1.6;
+        grupo.rotation.x += afunda * 0.45;
+        grupo.rotation.z -= afunda * 0.3;
       }
-      grupo.visible = !(fim > 0.12 && mundo.resultado === 'minas') && !(naufraga && fim > 2.2);
+      grupo.visible = !(fim > 0.12 && mundo.resultado === 'minas') && !(afunda > 2.2);
+      if (mundo.duelo) {
+        const perto = foco(mundo);
+        if (Math.abs(j.x - perto.x) > LONGE || Math.abs(j.z - perto.z) > LONGE) grupo.visible = false;
+      }
 
       // velas estufam com a velocidade e respiram
       vento.value = rapidez * 0.9 + Math.sin(t * 2.3) * 0.18;
@@ -298,7 +265,137 @@ export function criarNavio(palco) {
         if (mal || naufraga) soltar(j, -(0.1 + Math.random() * 0.3) * navio.comprimento, 0.9, (Math.random() - 0.5) * navio.largura * 0.5, 0.12 + Math.random() * 0.12, 0.7, 1);
         else if (dados.chamine) soltar(j, dados.chamine.x, dados.chamine.y, 0, 0.75, 0.6, 1.3);
       }
-      animarFumaca(dt);
+    },
+  };
+}
+
+// uma só nuvem de fumaça para todos os navios
+function criarFumaca(palco) {
+  // fumaça do casco avariado e das chaminés, solta no mundo
+  const fumaca = new THREE.InstancedMesh(juntar([peca(new THREE.IcosahedronGeometry(0.34, 0), '#ffffff')]), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }), BAFOS * NAVIOS);
+  fumaca.frustumCulled = false;
+  const bafos = Array.from({ length: BAFOS * NAVIOS }, () => ({ x: 0, y: -9, z: 0, idade: 9, dura: 1, tam: 1 }));
+  const falso = new THREE.Object3D();
+  const cinza = new THREE.Color();
+  for (let i = 0; i < BAFOS * NAVIOS; i++) fumaca.setColorAt(i, cinza);
+  palco.cena.add(fumaca);
+
+  let proximo = 0;
+  let total = BAFOS;
+
+  return {
+    bafo(x, y, z, tom, tam, dura) {
+      const i = proximo % total;
+      const b = bafos[i];
+      proximo = i + 1;
+      b.x = x + (Math.random() - 0.5) * 0.3;
+      b.y = y;
+      b.z = z + (Math.random() - 0.5) * 0.3;
+      b.idade = 0;
+      b.dura = dura;
+      b.tam = tam;
+      fumaca.setColorAt(i, cinza.setScalar(tom));
+      fumaca.instanceColor.needsUpdate = true;
+    },
+    recomecar(navios) {
+      total = BAFOS * navios;
+      fumaca.count = total;
+      for (const b of bafos) b.idade = 9;
+    },
+    animar(dt) {
+      for (let i = 0; i < total; i++) {
+        const b = bafos[i];
+        b.idade += dt;
+        const u = b.idade / b.dura;
+        if (u >= 1) falso.scale.setScalar(0);
+        else {
+          b.y += dt * 1.5;
+          b.x += dt * 0.3;
+          falso.position.set(b.x, b.y, b.z);
+          falso.scale.setScalar(b.tam * Math.sin(Math.PI * (0.15 + u * 0.85)) * (0.6 + u));
+          falso.rotation.set(i + u, i * 2, 0);
+        }
+        falso.updateMatrix();
+        fumaca.setMatrixAt(i, falso.matrix);
+      }
+      fumaca.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+// com amigos: um anel da cor de cada um no mar e uma bolha em quem não pode ser ferido
+function criarMarcasDeNavio(palco) {
+  const instancias = (geometria, opacity) => {
+    const m = new THREE.InstancedMesh(geometria, new THREE.MeshBasicMaterial({ transparent: true, opacity, depthWrite: false }), NAVIOS);
+    m.frustumCulled = false;
+    m.visible = false;
+    m.setColorAt(0, new THREE.Color());
+    palco.cena.add(m);
+    return m;
+  };
+  const aneis = instancias(new THREE.RingGeometry(0.84, 1, 40).rotateX(-Math.PI / 2), 0.85);
+  const bolhas = instancias(new THREE.IcosahedronGeometry(1, 2), 0.24);
+  const falso = new THREE.Object3D();
+  const cor = new THREE.Color();
+  const branco = new THREE.Color('#bff6ff');
+  let n = 0;
+  let b = 0;
+  const por = (malha, i, x, y, z, sx, sy, sz, ry, tinta) => {
+    falso.position.set(x, y, z);
+    falso.rotation.set(0, ry, 0);
+    falso.scale.set(sx, sy, sz);
+    falso.updateMatrix();
+    malha.setMatrixAt(i, falso.matrix);
+    malha.setColorAt(i, tinta);
+  };
+  const fechar = (malha, quantos) => {
+    malha.count = quantos;
+    malha.visible = quantos > 0;
+    malha.instanceMatrix.needsUpdate = true;
+    malha.instanceColor.needsUpdate = true;
+  };
+  return {
+    limpar() { n = b = 0; },
+    marcar(j, t) {
+      const y = alturaMar(j.x, j.z, t);
+      const r = j.comprimento * 0.68;
+      por(aneis, n++, j.x, y + 0.45, j.z, r, 1, r, 0, cor.set(corDe(j.id)));
+      if (j.protegido > 0) {
+        const s = 1 + Math.sin(t * 5 + j.id) * 0.03;
+        por(bolhas, b++, j.x, y + 0.8, j.z, j.comprimento * 0.66 * s, j.comprimento * 0.5 * s, Math.max(j.largura * 1.2, j.comprimento * 0.45) * s, -j.rumo, branco);
+      }
+    },
+    fechar() { fechar(aneis, n); fechar(bolhas, b); },
+  };
+}
+
+export function criarNavio(palco) {
+  const fumo = criarFumaca(palco);
+  const marcas = criarMarcasDeNavio(palco);
+  const desenhos = []; // um por id de navio; criados quando aparecem e reaproveitados
+  const de = (j) => (desenhos[j.id - 1] ??= criarDesenho(palco, fumo));
+
+  return {
+    recomecar(mundo) {
+      for (const d of desenhos) d?.esconder();
+      for (const j of mundo.jogadores) de(j).recomecar(j);
+      fumo.recomecar(mundo.jogadores.length);
+      marcas.limpar();
+      marcas.fechar();
+    },
+    reagir(evento, mundo) {
+      const j = mundo.jogadores.find((o) => o.id === evento.quem) ?? mundo.jogador;
+      de(j).reagir(evento, j);
+    },
+    atualizar(mundo, dt, t) {
+      marcas.limpar();
+      for (const j of mundo.jogadores) {
+        const d = de(j);
+        d.atualizar(mundo, j, dt, t);
+        if (mundo.duelo && d.grupo.visible && j.afundado <= 0) marcas.marcar(j, t);
+      }
+      marcas.fechar();
+      fumo.animar(dt);
     },
   };
 }

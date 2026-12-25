@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { mergeGeometries, mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
 import { ABERTURA, ADIANTE, ALTURA, RECUO, distanciaDaCamera } from './enquadre.js';
 import { ONDAS, alturaMar } from '../../nucleo/ondas.js';
+import { foco as seguidoDe } from './foco.js';
 
 export { THREE, ONDAS, alturaMar };
 
@@ -84,7 +85,7 @@ export function criarPalco(canvas) {
   cena.add(sol);
 
   const foco = new THREE.Vector3();
-  const estado = { tremor: 0, porto: true, zoom: 30, giroPorto: 0 };
+  const estado = { tremor: 0, porto: true, zoom: 30, giroPorto: 0, sobe: 0, erguido: 0 };
   let densidade = Math.min(devicePixelRatio || 1, 1.75);
   let lentos = 0;
 
@@ -94,6 +95,8 @@ export function criarPalco(canvas) {
     renderizador.setPixelRatio(densidade);
     renderizador.setSize(l, a, false);
     camera.aspect = l / a;
+    estado.erguido = 0;
+    camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(ajustar).observe(canvas);
@@ -104,8 +107,10 @@ export function criarPalco(canvas) {
     tremer(forca) { estado.tremor = Math.min(2.2, Math.max(estado.tremor, forca)); },
     // porto = tela inicial: câmera baixa e perto, girando em volta do navio
     modoPorto(sim) { estado.porto = sim; estado.zoom = 30; },
+    // joga o navio para cima na tela (parte da altura): cartas do duelo abertas embaixo
+    erguer(parte) { estado.sobe = parte; },
     enquadrar(mundo, dt, t) {
-      const j = mundo.jogador;
+      const j = seguidoDe(mundo);
       const suave = 1 - Math.exp(-dt * 6);
       if (estado.porto) {
         estado.giroPorto += dt * 0.25;
@@ -117,6 +122,14 @@ export function criarPalco(canvas) {
         foco.set(j.x, 0, j.z);
         return;
       }
+      const sobe = estado.porto ? 0 : estado.sobe;
+      if (Math.abs(sobe - estado.erguido) > 0.001) {
+        estado.erguido += (sobe - estado.erguido) * suave;
+        const { clientWidth: l, clientHeight: a } = canvas;
+        camera.setViewOffset(l, a, 0, estado.erguido * a, l, a);
+      }
+      // começo de duelo ou troca de quem se assiste: o alvo está longe, a câmera pula
+      if (Math.hypot(j.x - foco.x, j.z - foco.z) > 30) foco.set(j.x, 0, j.z);
       // olha um pouco à frente do navio
       foco.x += (j.x + j.vx * ADIANTE - foco.x) * suave;
       foco.z += (j.z + j.vz * ADIANTE - foco.z) * suave;

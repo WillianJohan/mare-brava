@@ -1,4 +1,6 @@
 // O mar: malha que acompanha o navio, água toon desenhada no shader, espuma nas ilhas e no casco, e a esteira.
+import { CONFIG } from '../../nucleo/config.js';
+import { foco } from './foco.js';
 import { THREE, ONDAS } from './base.js';
 import { ceu } from './clima.js';
 
@@ -117,7 +119,7 @@ const FRAGMENTO = /* glsl */`
   uniform vec3 uIlhas[${ILHAS_PERTO}];
   uniform vec4 uCasco;    // x, z, rumo, velocidade 0..1
   uniform vec2 uCascoTam; // comprimento, largura
-  uniform float uRaio, uPerigo;
+  uniform float uRaio, uPerigo, uFaixa;
   uniform float uChuva, uTormenta, uClarao;
   varying vec2 vP;
   varying float vAmp;
@@ -232,7 +234,7 @@ const FRAGMENTO = /* glsl */`
 
     // perto das minas a água apodrece; no raio, a linha da morte
     float centro = length(p);
-    float perto = smoothstep(uRaio - 36.0, uRaio, centro + serrilha * 3.0);
+    float perto = smoothstep(uRaio - uFaixa, uRaio, centro + serrilha * 3.0);
     vec3 podre = mix(uAbismo, cor * vec3(0.55, 0.22, 0.5), 0.5);
     cor = mix(cor, podre, perto * (0.82 + 0.12 * uPerigo));
     float listra = corte(0.78, fract((centro + serrilha * 1.6) * 0.11 - uT * 0.3));
@@ -311,7 +313,7 @@ export function criarMar(palco) {
     uPerigoCor: cor('#ff2e88'), uAbismo: cor('#3a1650'),
     uIlhas: { value: Array.from({ length: ILHAS_PERTO }, () => new THREE.Vector3(9999, 9999, 0)) },
     uCasco: { value: new THREE.Vector4() }, uCascoTam: { value: new THREE.Vector2(5, 2) },
-    uRaio: { value: 230 }, uPerigo: { value: 0 },
+    uRaio: { value: 230 }, uFaixa: { value: 36 }, uPerigo: { value: 0 },
     uChuva: { value: 0 }, uTormenta: { value: 0 }, uClarao: { value: 0 },
   };
   const mar = new THREE.Mesh(malha(), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTICE, fragmentShader: FRAGMENTO, fog: true }));
@@ -374,7 +376,7 @@ export function criarMar(palco) {
   }
 
   function atualizarEsteira(mundo) {
-    const j = mundo.jogador;
+    const j = foco(mundo);
     const tempo = mundo.tempo;
     const v = Math.hypot(j.vx, j.vz);
     if (v > 0.6) { agora.dx = j.vx / v; agora.dz = j.vz / v; }
@@ -395,11 +397,13 @@ export function criarMar(palco) {
 
   return {
     atualizar(mundo, dt, t) {
-      const j = mundo.jogador;
+      const j = foco(mundo);
       mar.position.set(Math.round(j.x / PASSO) * PASSO, 0, Math.round(j.z / PASSO) * PASSO);
       ondas.uT.value = t;
       u.uRaio.value = mundo.config.mapa.raio;
       u.uPerigo.value = mundo.perigoMinas;
+      // o anel do duelo aperta: a água podre aperta junto
+      u.uFaixa.value = 36 * (mundo.config.mapa.avisoMinas / CONFIG.mapa.avisoMinas);
       u.uChuva.value = ceu.chuva;
       u.uTormenta.value = ceu.tormenta;
       u.uClarao.value = ceu.clarao;

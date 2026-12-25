@@ -1,6 +1,8 @@
 // Ilhas, anel de minas, boias de aviso e os enfeites (gaivotas, peixes, fumaça).
 import { THREE, toon, pintar, juntar, contorno, alturaMar } from './base.js';
 import { criarTesouro } from './efeitos/tesouro.js';
+import { ehCoop, foco } from './foco.js';
+import { DUELO } from '../../nucleo/duelo.js';
 
 const VOLTA = Math.PI * 2;
 
@@ -351,8 +353,16 @@ export function criarCenario(palco) {
 
   // só as peças do anel que estão perto do navio
   function anel(mundo, raio, espaco, giro, alcance, maximo, desde, cada) {
-    const j = mundo.jogador;
-    const total = Math.floor((VOLTA * raio) / espaco);
+    const j = foco(mundo);
+    let total = Math.floor((VOLTA * raio) / espaco);
+    let resto = 1; // tamanho das peças ímpares
+    if (mundo.duelo && !ehCoop(mundo)) {
+      // o anel fechando: a quantidade só muda pela metade, para as peças não saltarem de lugar
+      let cheio = Math.floor((VOLTA * DUELO.raio) / espaco / 8) * 8;
+      while (VOLTA * raio < cheio * espaco * 0.5) cheio /= 2;
+      total = cheio;
+      resto = Math.min(1, Math.max(0, (VOLTA * raio) / (cheio * espaco) * 2 - 1));
+    }
     const passoA = VOLTA / total;
     if (Math.hypot(j.x, j.z) < raio - alcance) return desde;
     const meio = Math.round((Math.atan2(j.z, j.x) - giro * passoA) / passoA);
@@ -363,33 +373,36 @@ export function criarCenario(palco) {
       const x = Math.cos(a) * raio;
       const z = Math.sin(a) * raio;
       if ((x - j.x) ** 2 + (z - j.z) ** 2 > alcance * alcance) continue;
-      cada(n++, x, z, ((k % total) + total) % total, a);
+      const indice = ((k % total) + total) % total;
+      tamanho = indice % 2 ? resto : 1;
+      if (tamanho > 0.05) cada(n++, x, z, indice, a);
     }
     return n;
   }
 
   let relogio = 0;
+  let tamanho = 1;
   function mina(i, x, z, k) {
     const y = alturaMar(x, z, relogio) + 0.3 + Math.sin(relogio * 2.1 + k * 1.7) * 0.12;
     const rz = Math.sin(relogio * 1.3 + k) * 0.14;
     const rx = Math.cos(relogio * 1.1 + k * 2.3) * 0.14;
-    const s = 1.15;
+    const s = 1.15 * tamanho;
     por(minas, i, x, y, z, k, rz, s, s, s, rx);
     cascas.setMatrixAt(i, boneco.matrix);
     // as luzes correm pelo anel
     const acende = Math.sin(relogio * 6 - k * 0.8) > 0.35;
     luzes.setColorAt(i, acende ? acesa : apagada);
-    por(luzes, i, x, y + 1.65, z, 0, 0, acende ? 1.3 : 0.85);
+    por(luzes, i, x, y + 1.65 * tamanho, z, 0, 0, (acende ? 1.3 : 0.85) * tamanho);
   }
   function boia(i, x, z, k) {
-    por(boias, i, x, alturaMar(x, z, relogio) - 0.05, z, k, Math.sin(relogio * 1.7 + k) * 0.18, 1, 1, 1, Math.cos(relogio * 1.4 + k) * 0.12);
+    por(boias, i, x, alturaMar(x, z, relogio) - 0.05, z, k, Math.sin(relogio * 1.7 + k) * 0.18, tamanho, tamanho, tamanho, Math.cos(relogio * 1.4 + k) * 0.12);
   }
 
   function atualizar(mundo, dt, t) {
     if (mundo !== desenhado) recomecar(mundo);
     relogio = t;
     vento.value = t;
-    const j = mundo.jogador;
+    const j = foco(mundo);
     const { raio } = mundo.config.mapa;
 
     let n = anel(mundo, raio + 1, 5.4, 0, 80, MINAS, 0, mina);

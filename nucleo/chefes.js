@@ -9,7 +9,7 @@ import { criarZona } from './projetil.js';
 
 const furioso = (i) => i.vida < i.vidaMax / 2;
 const pressa = (i) => (furioso(i) ? 1.35 : 1);
-const depois = (mundo, segundos, fazer) => (mundo.roteiro.agenda ??= []).push({ em: mundo.tempo + segundos, fazer });
+const depois = (mundo, segundos, fazer) => (mundo.roteiro.agenda ??= []).push({ em: mundo.tempo + segundos, fazer, presa: mundo.jogador });
 
 const circulo = (mundo, i, x, z, raio, dano, duracao) => criarZona(mundo, { tipo: 'aviso', dono: 'inimigo', forma: 'circulo', x, z, raio, dano: dano * i.fatorDano, duracao, fonte: i.tipo });
 // a faixa sai de (x, z) e segue `comprimento` na direção `rumo`; a zona guarda o centro dela

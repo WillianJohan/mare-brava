@@ -2,6 +2,7 @@
 import { distancia } from './geometria.js';
 import { inimigosEm } from './grade.js';
 import { curar, ferirInimigo } from './dano.js';
+import { repartirColheita } from './duelo.js';
 import { efeitoDaMare } from './mares.js';
 import { abrirBau, ganharXp } from './progresso.js';
 
@@ -15,16 +16,19 @@ export function soltar(mundo, tipo, x, z, valor = 0) {
   mundo.coletaveis.push({ id: mundo.novoId(), tipo, x: x + mundo.sorte.entre(-0.8, 0.8), z: z + mundo.sorte.entre(-0.8, 0.8), valor, puxado: false, idade: 0 });
 }
 
+// vem até o navio de quem chamou, mesmo que ele se afaste
+export function atrair(c, j) { c.puxado = true; c.para = j.id; }
+
 const EFEITOS = {
-  xp: (mundo, c) => ganharXp(mundo, c.valor),
+  xp: (mundo, c) => repartirColheita(mundo, (parte) => ganharXp(mundo, c.valor * parte)),
   cura: (mundo) => curar(mundo, mundo.jogador.vidaMax * 0.25),
-  ima: (mundo) => { for (const c of mundo.coletaveis) if (c.tipo === 'xp') c.puxado = true; },
+  ima: (mundo) => { for (const c of mundo.coletaveis) if (c.tipo === 'xp') atrair(c, mundo.jogador); },
   vento: (mundo) => { mundo.jogador.vento = 7; },
   bomba: (mundo, c) => {
     mundo.eventos.push({ tipo: 'explosao', x: c.x, z: c.z, raio: 22 });
     for (const i of inimigosEm(mundo, c.x, c.z, 22)) ferirInimigo(mundo, i, 120 + mundo.tempo * 0.4, { empurrao: 10, de: c });
   },
-  bau: (mundo) => abrirBau(mundo),
+  bau: (mundo) => repartirColheita(mundo, () => abrirBau(mundo)),
 };
 
 export function passoColeta(mundo, dt) {
@@ -33,15 +37,14 @@ export function passoColeta(mundo, dt) {
   const alcance = raio * j.atributos.coleta * efeitoDaMare(mundo, 'alcance') + j.raio;
   const pegos = new Set();
   for (const c of [...mundo.coletaveis]) {
-    c.idade += dt;
     const d = distancia(c, j);
     if (d < j.raio + 0.8) {
       pegos.add(c);
       mundo.eventos.push({ tipo: 'coleta', item: c.tipo, x: c.x, z: c.z, valor: c.valor });
       EFEITOS[c.tipo](mundo, c);
       if (mundo.estado === 'fim') break;
-    } else if (c.puxado || d < alcance) {
-      if (c.tipo !== 'bau') c.puxado = true;
+    } else if ((c.puxado && (c.para ?? j.id) === j.id) || d < alcance) {
+      if (c.tipo !== 'bau') atrair(c, j);
       const passo = Math.min(d, (puxao + j.vel) * dt);
       c.x += ((j.x - c.x) / d) * passo;
       c.z += ((j.z - c.z) / d) * passo;

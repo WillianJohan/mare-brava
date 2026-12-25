@@ -1,6 +1,7 @@
 // Todo dano, cura e morte passa por aqui.
 import { INIMIGOS } from './dados/inimigos.js';
 import { soltar } from './coleta.js';
+import { afundar, emCoop, ferirNavio, vencerJuntos } from './duelo.js';
 
 const PUXAO = 4.2;
 const VIDA_DE_FORTE = 100;
@@ -8,6 +9,7 @@ const FOLGA_DO_GELO = 1.4; // segundos sem congelar de novo
 
 // opcoes: { elemento: 'fogo'|'gelo', duracao, lentidao, empurrao, de: {x,z}, filhos }
 export function ferirInimigo(mundo, i, dano, opcoes = {}) {
+  if (i.navio) { ferirNavio(mundo, i.navio, dano, opcoes); return; }
   if (i.vida <= 0 || i.intangivel) return;
   const critico = mundo.sorte.proximo() < mundo.jogador.atributos.critico;
   const final = Math.max(1, dano * (critico ? 2 : 1) * (i.resistencia ?? 1));
@@ -62,11 +64,11 @@ function morrer(mundo, i) {
 
 export function ferirJogador(mundo, dano, fonte = '') {
   const j = mundo.jogador;
-  if (j.invulneravel > 0 || mundo.estado !== 'jogando') return false;
+  if (j.invulneravel > 0 || j.protegido > 0 || j.afundado > 0 || mundo.estado !== 'jogando') return false;
   const final = Math.max(1, dano - j.armadura);
   j.vida -= final;
   j.invulneravel = mundo.config.jogador.invulneravel;
-  mundo.eventos.push({ tipo: 'dano-jogador', dano: final, x: j.x, z: j.z, fonte });
+  mundo.eventos.push({ tipo: 'dano-jogador', dano: final, x: j.x, z: j.z, fonte, quem: j.id });
   if (j.vida <= 0) { mundo.algoz = fonte; terminar(mundo, 'naufragio'); }
   return true;
 }
@@ -80,6 +82,8 @@ export function curar(mundo, valor) {
 
 export function terminar(mundo, resultado) {
   if (mundo.estado === 'fim') return;
+  if (emCoop(mundo) && resultado === 'vitoria') { vencerJuntos(mundo); return; }
+  if (mundo.duelo) { afundar(mundo, resultado === 'minas' ? 'minas' : mundo.algoz); return; }
   mundo.estado = 'fim';
   mundo.resultado = resultado;
   if (resultado !== 'vitoria') mundo.jogador.vida = 0;
