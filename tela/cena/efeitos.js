@@ -11,12 +11,12 @@ const cor = (c) => new THREE.Color(c);
 const C = Object.fromEntries(Object.entries({
   branco: '#ffffff', creme: '#fff3c4', amarelo: '#ffd42a', laranja: '#ff8a1c', vermelho: '#ee4520',
   fumaca: '#8d8598', fumacaEscura: '#514a60', fumacaClara: '#eef2f8', madeira: '#b5702f', madeiraEscura: '#6e3d1c', ferro: '#4d5268',
-  agua: '#e9fdff', azul: '#35b6ff', azulEscuro: '#1667d9', ciano: '#8af4ff', gelo: '#c8f4ff', coracao: '#ff3540', verde: '#7dffa8', roxo: '#b98cff', rosa: '#ff9ac0', laranjaBicho: '#e8642c', verdeBicho: '#4f9a58', cinzaBicho: '#7b8aa0', brasa: '#5a1410',
+  agua: '#e9fdff', azul: '#35b6ff', azulEscuro: '#1667d9', ciano: '#8af4ff', gelo: '#c8f4ff', coracao: '#ff3540', verde: '#7dffa8', roxo: '#b98cff', rosa: '#ff9ac0', laranjaBicho: '#e8642c', verdeBicho: '#4f9a58', cinzaBicho: '#7b8aa0', brasa: '#5a1410', azulTubarao: '#5f87ad', ardosia: '#3b4a6b',
 }).map(([k, v]) => [k, cor(v)]));
 const OUROS = ['#ffcf2a', '#ffe566', '#ffab14'].map(cor);
 const CONFETE = [C.amarelo, C.laranja, C.ciano, C.verde, C.roxo, C.branco];
-const NAVIOS = new Set(['bote', 'brulote', 'canhoneira', 'holandes']);
-const CARNE = { piranha: C.cinzaBicho, caranguejo: C.laranjaBicho, gaivota: C.fumacaClara, aguaviva: C.roxo, tartaruga: C.verdeBicho, sereia: C.verdeBicho, tentaculo: C.roxo, kraken: C.roxo, leviata: C.verdeBicho };
+const NAVIOS = new Set(['bote', 'brulote', 'canhoneira', 'holandes', 'jangada', 'corsario', 'capitao']);
+const CARNE = { piranha: C.cinzaBicho, caranguejo: C.laranjaBicho, gaivota: C.fumacaClara, aguaviva: C.roxo, tartaruga: C.verdeBicho, sereia: C.verdeBicho, tentaculo: C.roxo, kraken: C.roxo, leviata: C.verdeBicho, tubarao: C.azulTubarao, megalodonte: C.ardosia };
 const PIPOCOS = { canhao: 3, metralha: 3, morteiro: 3, sifao: 1, vigia: 2 }; // quanta fumaça cada arma solta
 
 const r = (a, b) => a + Math.random() * (b - a);

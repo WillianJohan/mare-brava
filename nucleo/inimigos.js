@@ -128,7 +128,9 @@ function horariosDosTubaroes(sorte) {
 
 function visitaDeTubaroes(mundo) {
   const [min, max] = ROTEIRO.tubaroes.quantos;
-  const n = min + mundo.sorte.inteiro(max - min + 1);
+  const vivos = mundo.inimigos.filter((i) => i.tipo === 'tubarao' && i.vida > 0).length;
+  const n = Math.min(min + mundo.sorte.inteiro(max - min + 1), ROTEIRO.teto.tubarao - vivos);
+  if (n <= 0) return;
   const p = pontoNoAnel(mundo, mundo.jogador.rumo, 2.4);
   for (let k = 0; k < n; k++) nascer(mundo, 'tubarao', { x: p.x + mundo.sorte.entre(-5, 5), z: p.z + mundo.sorte.entre(-5, 5) });
   mundo.eventos.push({ tipo: 'onda', texto: 'Tubarões!' });
@@ -145,7 +147,9 @@ export function passoRoteiro(mundo, dt) {
   const r = mundo.roteiro;
   const t = mundo.tempo;
   r.onda ??= 0; r.elite ??= 0; r.chefe ??= 0; r.proximo ??= 0.5;
-  while (r.chefe < ROTEIRO.chefes.length && t >= ROTEIRO.chefes[r.chefe].t) {
+  // um chefe por passo; com outro vivo, o próximo espera um pouco
+  const vez = ROTEIRO.chefes[r.chefe];
+  if (vez && t >= vez.t && (t >= vez.t + ROTEIRO.esperaDoChefe || !mundo.inimigos.some((i) => i.chefe && i.vida > 0))) {
     const { tipo } = ROTEIRO.chefes[r.chefe++];
     const p = pontoNoAnel(mundo, mundo.jogador.rumo, 1.6, 30, 34);
     const i = criarInimigo(mundo, tipo, p.x, p.z);
@@ -167,7 +171,8 @@ export function passoRoteiro(mundo, dt) {
   r.tubaroes ??= horariosDosTubaroes(mundo.sorte);
   // com chefe em campo ou em respiro, a visita espera
   if (t >= r.tubaroes[0] && !comChefe && !respiro) {
-    r.tubaroes.shift();
+    // as que venceram na espera viram uma só
+    while (t >= r.tubaroes[0]) r.tubaroes.shift();
     visitaDeTubaroes(mundo);
   }
 

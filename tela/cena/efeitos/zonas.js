@@ -16,6 +16,7 @@ export function criarZonas(palco, tempo) {
   const { cena } = palco;
   const chao = criarMarcas(cena, tempo, 90, { ordem: 1 });
   const avisos = criarMarcas(cena, tempo, 40, { levantar: 0.24, ordem: 4, gomos: 12 });
+  avisos.malha.material.depthTest = false; // golpe marcado não some atrás da onda gigante
   const chamas = criarLote(cena, gota('#ff6a12', '#ffe14a'), new THREE.MeshBasicMaterial({ vertexColors: true }), 220);
 
   const perfilBarril = [[0, -0.75], [0.52, -0.75], [0.68, -0.3], [0.68, 0.3], [0.52, 0.75], [0, 0.75]].map(([x, y]) => new THREE.Vector2(x, y));

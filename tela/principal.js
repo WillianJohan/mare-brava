@@ -126,5 +126,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); pausar(); });
 
 abrirPorto();
+// compila também o que nasce invisível (onda, chuva, anel do tesouro), para não engasgar na primeira vez
+palco.renderizador.compile(palco.cena, palco.camera);
 if (!nome) tela.batismo('');
 requestAnimationFrame(quadro);

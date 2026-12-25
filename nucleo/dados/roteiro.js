@@ -50,4 +50,6 @@ export const ROTEIRO = {
     { t: 600, tipo: 'capitao', vida: 4800 },
   ],
   chefes: [{ t: 240, tipo: 'kraken' }, { t: 360, tipo: 'megalodonte' }, { t: 480, tipo: 'holandes' }, { t: 720, tipo: 'leviata' }],
+  // segundos que um chefe aguarda o anterior afundar
+  esperaDoChefe: 45,
 };

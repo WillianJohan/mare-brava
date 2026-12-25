@@ -1,7 +1,9 @@
 // Chuva, tempestade com raios e ondas gigantes, numa agenda sorteada por partida.
 import { INIMIGOS } from './dados/inimigos.js';
+import { navioPorId } from './dados/navios.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
 import { VOLTA, diferenca, limitar } from './geometria.js';
+import { EMBALO } from './jogador.js';
 import { criarZona } from './projetil.js';
 
 const MUDA = 0.3; // quanto a força da chuva anda por segundo
@@ -9,6 +11,7 @@ const RAIO = { raio: 3.5, aviso: 1.5, dano: 18 };
 const ONDA = {
   velocidade: 16, comprimento: 70, altura: 5, aviso: 3, nasce: 60, percurso: 140,
   dano: 18, empurrao: 16, proa: (40 * Math.PI) / 180,
+  espera: 40, intervalo: 25, // prazo para o chefe morrer e respiro entre duas
 };
 export const FOLGA_DAS_MINAS = 25;
 
@@ -30,18 +33,21 @@ export function passoClima(mundo, dt) {
   if (atual && atual.tipo !== clima.tipo) clima.tipo = atual.tipo;
   clima.forca = limitar(clima.forca + (atual ? MUDA : -MUDA) * dt, 0, 1);
   if (!atual && clima.forca === 0) clima.tipo = '';
-  if (atual?.tipo === 'tempestade' && clima.forca > 0.5) passoRaios(mundo, agenda, dt);
-  if (agenda.ondas.length && t >= agenda.ondas[0]) {
+  const comChefe = mundo.inimigos.some((i) => i.chefe);
+  if (atual?.tipo === 'tempestade' && clima.forca > 0.5) passoRaios(mundo, agenda, dt, comChefe);
+  const marcada = agenda.ondas[0];
+  if (t >= marcada && t >= (agenda.livre ?? 0) && (!comChefe || t >= marcada + ONDA.espera)) {
     agenda.ondas.shift();
+    agenda.livre = t + ONDA.intervalo;
     criarOnda(mundo, mundo.sorte.entre(0, VOLTA));
   }
   passoOndas(mundo, dt);
 }
 
 // um em cada três cai onde o navio vai estar; os outros, em volta
-function passoRaios(mundo, agenda, dt) {
+function passoRaios(mundo, agenda, dt, comChefe) {
   if ((agenda.raio -= dt) > 0) return;
-  agenda.raio = mundo.sorte.entre(0.55, 0.95);
+  agenda.raio = mundo.sorte.entre(0.55, 0.95) * (comChefe ? 2 : 1);
   const { jogador: j, sorte } = mundo;
   const nele = agenda.raios++ % 3 === 0;
   const a = sorte.entre(0, VOLTA);
@@ -103,8 +109,10 @@ function baterNoNavio(mundo, o) {
   const longe = Math.hypot(j.x, j.z);
   const torto = Math.abs(diferenca(j.rumo, o.rumo));
   if (torto <= ONDA.proa || torto >= Math.PI - ONDA.proa) {
-    // embalo, menos perto das minas
-    if (longe < raio - mundo.config.mapa.avisoMinas - 10) j.vento = Math.max(j.vento, 2.5);
+    // embalo, só se ele não levar até a faixa das minas
+    const alcance = navioPorId(j.navio).velocidade * j.atributos.velocidade * EMBALO * 2.5;
+    const adiante = Math.hypot(j.x + Math.cos(j.rumo) * alcance, j.z + Math.sin(j.rumo) * alcance);
+    if (adiante + j.largura / 2 < raio - mundo.config.mapa.avisoMinas) j.vento = Math.max(j.vento, 2.5);
     mundo.eventos.push({ tipo: 'onda-surfada', x: j.x, z: j.z });
     return;
   }

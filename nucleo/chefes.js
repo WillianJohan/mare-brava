@@ -4,6 +4,7 @@ import { disparar, navegar } from './comportamentos.js';
 import { INIMIGOS } from './dados/inimigos.js';
 import { VOLTA, angulo, distancia, girar, limitar } from './geometria.js';
 import { criarInimigo, livre, pontoNoAnel } from './inimigos.js';
+import { LENTO } from './jogador.js';
 import { criarZona } from './projetil.js';
 
 const furioso = (i) => i.vida < i.vidaMax / 2;
@@ -233,7 +234,8 @@ function prepararSalto(mundo, i) {
   let z = i.z + Math.sin(rumo) * comprimento;
   const d = Math.hypot(x, z);
   if (d > limite) { x *= limite / d; z *= limite / d; }
-  const tempo = furioso(i) ? 1.75 : 1.9;
+  // navio lento ganha mira mais longa, na medida do que perdeu; as zonas seguem o mesmo tempo
+  const tempo = (furioso(i) ? 1.75 : 1.9) / (j.lento > 0 ? LENTO : 1);
   i.rumo = angulo(i, { x, z });
   faixa(mundo, i, i.x, i.z, i.rumo, Math.hypot(x - i.x, z - i.z), 8, 22, tempo + VOO / 2);
   circulo(mundo, i, x, z, 9, 30, tempo + VOO);

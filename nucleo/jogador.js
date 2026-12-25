@@ -3,6 +3,10 @@ import { navioPorId } from './dados/navios.js';
 import { terminar } from './dano.js';
 import { girar, limitar } from './geometria.js';
 
+// quanto a velocidade máxima muda com vento a favor e com lentidão
+export const EMBALO = 1.45;
+export const LENTO = 0.7;
+
 export function passoJogador(mundo, entrada, dt) {
   const j = mundo.jogador;
   const cfg = mundo.config.jogador;
@@ -16,7 +20,7 @@ export function passoJogador(mundo, entrada, dt) {
   const antes = j.rumo;
   if (forca > 0.08) j.rumo = girar(j.rumo, Math.atan2(entrada.z, entrada.x), navio.giro * j.atributos.giro * dt);
   j.curva = limitar((j.rumo - antes) / dt / navio.giro, -1, 1); // para o casco inclinar na curva
-  const maxima = navio.velocidade * j.atributos.velocidade * (j.vento > 0 ? 1.45 : 1) * (j.lento > 0 ? 0.7 : 1);
+  const maxima = navio.velocidade * j.atributos.velocidade * (j.vento > 0 ? EMBALO : 1) * (j.lento > 0 ? LENTO : 1);
   const alvo = forca > 0.08 ? maxima * forca : 0;
   j.vel += (alvo - j.vel) * Math.min(1, (alvo > j.vel ? cfg.aceleracao : cfg.freio) * dt);
   // a velocidade demora um tico para acompanhar a proa: é o que dá sensação de barco

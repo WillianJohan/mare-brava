@@ -87,6 +87,8 @@ export function criarPainel(acoes) {
   let mundoAtual = null;
   let resta = 0; // segundos que o aviso ainda fica
   let peso = 0;
+  let atual = null; // o aviso na tela, para poder voltar
+  let guardado = null; // aviso importante interrompido pelo retorno da onda
   let ultimoDano = -1;
   let climaAntes = '';
   const ondasResolvidas = new Set();
@@ -95,6 +97,7 @@ export function criarPainel(acoes) {
     if (resta > 0 && prioridade < peso) return;
     peso = prioridade;
     resta = duracao;
+    atual = [titulo, detalhe, classe, prioridade, duracao];
     aviso.replaceChildren(el('b', {}, titulo), detalhe ? el('small', {}, detalhe) : '');
     aviso.className = `visivel ${classe}`;
   }
@@ -121,8 +124,7 @@ export function criarPainel(acoes) {
 
   function apontar(mundo) {
     const alvos = [];
-    const c = mundo.inimigos.find((i) => i.chefe);
-    if (c) alvos.push({ p: c, icone: '☠️', tipo: 'chefe' });
+    for (const c of mundo.inimigos) if (c.chefe) alvos.push({ p: c, icone: '☠️', tipo: 'chefe' });
     if (mundo.tesouro?.estado === 'ativa') alvos.push({ p: mundo.tesouro, icone: '💰', tipo: 'tesouro' });
     for (const item of mundo.coletaveis) if (item.tipo === 'bau' && alvos.length < setas.length) alvos.push({ p: item, icone: '🎁', tipo: 'bau' });
     const largura = innerWidth;
@@ -134,7 +136,7 @@ export function criarPainel(acoes) {
     const postas = [];
     // o que passa por cima das setas: a que cairia atrás vai para o lado
     const caixa = (no, pai) => ({ e: hud.offsetLeft + (pai?.offsetLeft ?? 0) + no.offsetLeft, c: hud.offsetTop + (pai?.offsetTop ?? 0) + no.offsetTop, l: no.offsetWidth, a: no.offsetHeight });
-    const caixas = [onda, aviso, tesouro].filter((no) => !no.hidden && (no !== aviso || no.classList.contains('visivel'))).map((no) => caixa(no, avisos));
+    const caixas = [onda, aviso, tesouro].filter((no) => !no.hidden && no.offsetWidth && (no !== aviso || no.classList.contains('visivel'))).map((no) => caixa(no, avisos));
     if (deitado) caixas.unshift(caixa(encaixes), caixa(passivos));
     setas.forEach((seta, k) => {
       const alvo = alvos[k];
@@ -212,6 +214,7 @@ export function criarPainel(acoes) {
   function recomecar(mundo) {
     mundoAtual = mundo;
     resta = 0;
+    guardado = null;
     ultimoDano = -1;
     climaAntes = '';
     ondasResolvidas.clear();
@@ -248,7 +251,9 @@ export function criarPainel(acoes) {
       if (mudou('marcos', passados)) marcos.forEach((m, i) => m.classList.toggle('passado', i < passados));
       texto(abates, String(mundo.abates));
       encaixar(j);
-      const c = mundo.inimigos.find((i) => i.chefe);
+      // com dois chefes, a barra é do mais próximo
+      let c = null;
+      for (const i of mundo.inimigos) if (i.chefe && (!c || Math.hypot(i.x - j.x, i.z - j.z) < Math.hypot(c.x - j.x, c.z - j.z))) c = i;
       esconder(chefe, !c);
       if (c) {
         texto(chefeNome, `☠ ${INIMIGOS[c.tipo].nome}`);
@@ -260,7 +265,11 @@ export function criarPainel(acoes) {
       vigiarMar(mundo);
       apontar(mundo);
       // debaixo do alerta de onda o aviso espera a vez
-      if (!parado && onda.hidden && resta > 0 && (resta -= dt) <= 0) aviso.className = '';
+      if (!parado && onda.hidden && resta > 0 && (resta -= dt) <= 0) {
+        aviso.className = '';
+        if (guardado) avisar(...guardado);
+        guardado = null;
+      }
     },
     reagir(e, mundo) {
       const nome = () => INIMIGOS[e.inimigo]?.nome ?? 'Inimigo';
@@ -276,7 +285,9 @@ export function criarPainel(acoes) {
         for (const o of mundo.ondas ?? []) {
           if (Math.abs((mundo.jogador.x - o.x) * Math.cos(o.rumo) + (mundo.jogador.z - o.z) * Math.sin(o.rumo)) < 10) ondasResolvidas.add(o.id);
         }
-        resta = 0; // o retorno é do que acabou de acontecer: passa na frente
+        // o retorno é do que acabou de acontecer: passa na frente, e o que era importante volta depois
+        if (resta > 0 && peso >= 2) guardado = atual;
+        resta = 0;
         if (e.tipo === 'onda-surfada') avisar('Surfou! 🏄', '', 'mar', 1, 1.4);
         else avisar('A onda pegou de lado!', '', 'perigo', 2, 1.6);
       } else if (e.tipo === 'estagio') avisar('Seu navio cresceu!', 'Casco maior e encaixe novo', 'ouro', 3);

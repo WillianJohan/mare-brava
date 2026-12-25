@@ -104,6 +104,7 @@ button:disabled { opacity: .55; cursor: default; }
 #tesouro:not(.dentro) i { opacity: .55; }
 #tesouro.dentro { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--tinta), 0 0 12px var(--ouro); }
 #tesouro span { font-size: 13.5px; }
+@media (max-height: 700px) { .com-onda #tesouro { display: none; } }
 #minas { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--safe-b) + 18%); display: flex; justify-content: center; }
 #minas b { padding: 10px 24px; font-size: 26px; background: #e02a1c; border: 4px solid var(--ouro); border-radius: 16px; box-shadow: 0 0 0 3px var(--tinta), 0 8px 0 3px #0005; animation: pulsar .4s ease-in-out infinite alternate; }
 .vinheta { position: absolute; inset: 0; opacity: 0; }
