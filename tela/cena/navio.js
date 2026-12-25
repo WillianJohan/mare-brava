@@ -12,6 +12,12 @@ const BAFOS = 24; // por navio
 const NAVIOS = 4;
 const LONGE = 80; // além disso o rival está fora da tela e não é desenhado
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+const PULO = 0.6; // peça recém-instalada: 0,3 -> 1,35 -> 1
+function pulo(u) {
+  if (u < 0.55) return 0.3 + 1.05 * (1 - (1 - u / 0.55) ** 2);
+  const v = (u - 0.55) / 0.45;
+  return 1.35 - 0.35 * v * v * (3 - 2 * v);
+}
 
 const CABECA = `attribute float vaga;\nuniform vec4 uCoice[${VAGAS}];\nuniform vec3 uCentro[${VAGAS}];\n`;
 const MEXE = 'int v = int(vaga + 0.5);\ntransformed = uCentro[v] + (transformed - uCentro[v]) * (1.0 + uCoice[v].w) + uCoice[v].xyz;';
@@ -76,6 +82,8 @@ function criarDesenho(palco, fumo) {
   let fim = 0;
   let fundo = 0; // há quanto tempo está indo ao fundo, no duelo
   let espera = 0;
+  let relogioPecas = 0;
+  const pulos = {}; // por id de encaixe: quando começou; sobrevive à remontagem das peças
 
   function descartar(malhas) {
     for (const m of malhas ?? []) { corpo.remove(m); m.geometry.dispose(); }
@@ -148,7 +156,7 @@ function criarDesenho(palco, fumo) {
         luz.push(...marcar(aceso, vaga));
         uCentro.value[vaga].set(x, y, z);
         uCoice.value[vaga].set(0, 0, 0, 0);
-        vagas.push({ encaixe: i, lado, tempo: 0, dx: 0, dz: 0 });
+        vagas.push({ encaixe: i, id: e.id, lado, tempo: 0, dx: 0, dz: 0 });
       }
     });
     if (solido.length) {
@@ -179,6 +187,7 @@ function criarDesenho(palco, fumo) {
     recomecar(j) {
       navio = navioPorId(j.navio);
       montarCasco(j);
+      for (const id in pulos) delete pulos[id];
       montarModulos(j);
       escala = j.escala;
       impulso = pisca = velAntes = empina = fim = fundo = 0;
@@ -189,6 +198,7 @@ function criarDesenho(palco, fumo) {
     reagir(evento, j) {
       if (evento.tipo === 'dano-jogador') pisca = 0.4;
       else if (evento.tipo === 'evolucao') impulso += 1.6;
+      else if (evento.tipo === 'instalou') pulos[evento.encaixe] = relogioPecas;
       else if (evento.tipo === 'tiro') {
         const i = typeof evento.encaixe === 'number' ? evento.encaixe : j.encaixes.findIndex((e) => e.id === (evento.encaixe?.id ?? evento.encaixe));
         if (i < 0 || !j.encaixes[i]) return;
@@ -242,11 +252,14 @@ function criarDesenho(palco, fumo) {
       vento.value = rapidez * 0.9 + Math.sin(t * 2.3) * 0.18;
       relogio.value = t;
 
+      relogioPecas += dt;
       for (let n = 0; n < vagas.length; n++) {
         const v = vagas[n];
         v.tempo = Math.max(0, v.tempo - dt);
         const f = v.tempo / COICE;
         uCoice.value[n].set(-v.dx * f * f * 0.35, f * f * 0.08, -v.dz * f * f * 0.35, Math.sin(f * Math.PI) * 0.22);
+        const u = (relogioPecas - (pulos[v.id] ?? -PULO)) / PULO;
+        if (u < 1) uCoice.value[n].w += pulo(u) - 1;
       }
 
       // pisca ao apanhar e escurece quando está nas últimas

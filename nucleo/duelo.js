@@ -3,7 +3,8 @@ import { CONFIG } from './config.js';
 import { soltar } from './coleta.js';
 import { VOLTA, limitar } from './geometria.js';
 import { comNavio, navioDe, vivos } from './frota.js';
-import { escolherOpcao, xpParaSubir } from './progresso.js';
+import { antesDeSofrer, aoSofrer, danoExtra, vezesDoCritico } from './poderes.js';
+import { escolherOpcao, maisRara, xpParaSubir } from './progresso.js';
 
 export const DUELO = {
   raio: 160, ilhas: 9, largada: 0.42, // onde cada um começa, em parte do raio
@@ -69,7 +70,10 @@ export function ferirNavio(mundo, j, dano, { empurrao = 0, de, elemento, lentida
   if (j === autor || protegido(j) || mundo.estado !== 'jogando') return;
   const critico = mundo.sorte.proximo() < autor.atributos.critico;
   const tarde = Math.max(0, mundo.tempo - DUELO.encolhe[1]) / DUELO.crescimento;
-  const final = dano * (critico ? 2 : 1) * DUELO.fator * (1 + tarde) * (10 / (10 + j.armadura));
+  let final = dano * danoExtra(autor) * (critico ? vezesDoCritico(autor) : 1) * DUELO.fator * (1 + tarde) * (10 / (10 + j.armadura));
+  // golpe miúdo (fogo, chumbinho) não gasta a bolha nem a esquiva
+  final = comNavio(mundo, j, () => antesDeSofrer(mundo, final, silencioso || final < 2));
+  if (final <= 0) return;
   j.vida -= final;
   j.agressor = { id: autor.id, em: mundo.tempo };
   autor.danoCausado += final;
@@ -83,6 +87,7 @@ export function ferirNavio(mundo, j, dano, { empurrao = 0, de, elemento, lentida
   }
   if (!silencioso) mundo.eventos.push({ tipo: 'acerto', x: j.x, z: j.z, dano: final, critico, inimigo: 'navio', alvo: j.id, quem: autor.id });
   mundo.eventos.push({ tipo: 'dano-jogador', dano: final, x: j.x, z: j.z, fonte: 'navio', quem: j.id });
+  comNavio(mundo, j, () => aoSofrer(mundo, final));
   if (j.vida <= 0) comNavio(mundo, j, () => afundar(mundo, 'navio'));
 }
 
@@ -95,6 +100,7 @@ export function afundar(mundo, motivo) {
   j.vida = 0;
   j.vel = j.vx = j.vz = j.perigoMinas = 0;
   j.agressor = null;
+  j.pod.ralo = null;
   j.quedas++;
   if (emCoop(mundo)) j.afundado = Math.min(COOP.retornoMaximo, COOP.retorno + COOP.maisPorQueda * (j.quedas - 1));
   else {
@@ -131,6 +137,7 @@ export function abandonar(mundo, id) {
   const j = mundo.jogadores.find((o) => o.id === id);
   if (!j || j.saiu) return;
   Object.assign(j, { saiu: true, vidas: 0, vida: 0, afundado: Infinity, opcoes: [] });
+  j.pod.ralo = null;
   mundo.eventos.push({ tipo: 'saiu', quem: id, x: j.x, z: j.z });
   encerrar(mundo);
 }
@@ -169,7 +176,7 @@ export function passoDuelo(mundo, dt) {
   for (const j of mundo.jogadores) {
     j.protegido = Math.max(0, j.protegido - dt);
     j.folga = Math.max(0, j.folga - dt);
-    if (j.opcoes.length && (j.prazo -= dt) <= 0) comNavio(mundo, j, () => escolherOpcao(mundo, 0));
+    if (j.opcoes.length && (j.prazo -= dt) <= 0) comNavio(mundo, j, () => escolherOpcao(mundo, maisRara(j.opcoes)));
     if (j.afundado > 0 && !j.saiu && j.afundado < Infinity && (j.afundado -= dt) <= 0) voltar(mundo, j);
   }
 }

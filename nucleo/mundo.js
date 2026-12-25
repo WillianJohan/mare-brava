@@ -11,6 +11,7 @@ import { VOLTA } from './geometria.js';
 import { montarGrade } from './grade.js';
 import { passoInimigos, passoRoteiro } from './inimigos.js';
 import { passoJogador } from './jogador.js';
+import { passoPoderes } from './poderes.js';
 import { passoMares } from './mares.js';
 import { passoTesouro } from './tesouro.js';
 import { instalar, passoProgresso, recalcular } from './progresso.js';
@@ -36,7 +37,7 @@ const ATALHOS = Object.fromEntries(DO_NAVIO.map((campo) => [campo, {
 function criarNavio({ id = 1, nome = '', navio, arma }, x = 0, z = 0) {
   const j = {
     id, nome, navio, arma: armaValida(navioPorId(navio), arma), estagio: 1, x, z, rumo: x || z ? Math.atan2(-z, -x) : 0, vel: 0, vx: 0, vz: 0, curva: 0, vida: 1, vidaMax: 0,
-    invulneravel: 1, vento: 0, lento: 0, passivos: {}, encaixes: [],
+    invulneravel: 1, vento: 0, lento: 0, poderes: {}, pod: {}, azar: { raro: 0, epico: 0 }, encaixes: [],
     nivel: 1, xp: 0, opcoes: [], origemOpcoes: '', trocas: CONFIG.nivel.trocas, bausPendentes: 0, abates: 0, danoCausado: 0, perigoMinas: 0, algoz: '',
     // só no duelo: segundos até voltar ao mar, de proteção, para escolher a carta e até poder abrir outra; quantos rivais afundou
     vidas: 1, afundado: 0, protegido: 0, prazo: 0, folga: 0, afundou: 0, quedas: 0, saiu: false, agressor: null, entrada: { x: 0, z: 0 },
@@ -99,6 +100,7 @@ function andar(mundo, dt) {
   passoInimigos(mundo, dt);
   mundo.grade = montarGrade(mundo.inimigos);
   cadaNavio(mundo, () => passoArmas(mundo, dt));
+  cadaNavio(mundo, () => passoPoderes(mundo, dt));
   passoProjeteis(mundo, dt);
   passoZonas(mundo, dt);
   mundo.inimigos = mundo.inimigos.filter((i) => i.vida > 0 && !i.fora);

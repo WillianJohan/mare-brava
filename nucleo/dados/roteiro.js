@@ -4,8 +4,8 @@ export const ROTEIRO = {
   // quantos inimigos comuns o fluxo tenta manter vivos
   vivos: [[0, 8], [60, 14], [120, 25], [240, 50], [420, 80], [600, 108], [700, 130], [960, 130]],
   // multiplicadores de vida e de dano de quem nasce
-  vida: [[0, 1], [60, 1], [120, 1.25], [240, 1.8], [360, 2.5], [480, 3.6], [600, 5.2], [720, 7.2]],
-  dano: [[0, 0.7], [90, 0.9], [360, 1.18], [720, 1.55]],
+  vida: [[0, 1], [60, 1], [120, 1.25], [240, 2], [360, 3.6], [480, 6.5], [600, 11], [720, 17]],
+  dano: [[0, 0.7], [90, 0.9], [240, 1.1], [360, 1.35], [480, 1.7], [720, 2.5]],
   // vale a primeira janela com `ate` maior que o tempo: pesos dos tipos, segundos entre levas e tamanho máximo da leva
   janelas: [
     { ate: 25, tipos: { piranha: 1 }, intervalo: 1.1, leva: 3 },
@@ -51,7 +51,7 @@ export const ROTEIRO = {
     { t: 600, tipos: ['capitao', 'capitao', 'canhoneira', 'corsario'], vida: 4800 },
   ],
   // a hora diz a força do chefe; quem vem nela é sorteado, até o último, que encerra a partida
-  chefes: [{ t: 240, vida: 2600, dano: 1 }, { t: 360, vida: 4000, dano: 1.05 }, { t: 480, vida: 5500, dano: 1.1 }, { t: 720, vida: 10000, dano: 1.25, final: true }],
+  chefes: [{ t: 240, vida: 2600, dano: 1 }, { t: 360, vida: 5500, dano: 1.15 }, { t: 480, vida: 10000, dano: 1.35 }, { t: 720, vida: 26000, dano: 1.7, final: true }],
   tiposDeChefe: ['kraken', 'megalodonte', 'holandes', 'leviata'],
   danoDeChefe: { kraken: 1, megalodonte: 1.05, holandes: 1.1, leviata: 1.25 }, // o quanto os golpes de cada um já são fortes
   // segundos que um chefe aguarda o anterior afundar

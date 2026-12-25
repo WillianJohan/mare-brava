@@ -475,7 +475,7 @@ export function criarClima(palco) {
       const q = raios[proximoRaio];
       proximoRaio = (proximoRaio + 1) % raios.length;
       q.x = e.x; q.z = e.z; q.idade = 0; q.semente = Math.random() * 100;
-      if (!semPisca?.matches) palco.tremer(0.5);
+      if (!semPisca?.matches && !e.manso) palco.tremer(0.5);
     },
     recomecar() {
       for (const o of vagas) { o.id = null; o.viva = false; o.some = 0; o.corpo.visible = o.faixa.visible = false; }

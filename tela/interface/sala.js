@@ -2,6 +2,7 @@
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { NAVIOS, navioPorId } from '../../nucleo/dados/navios.js';
 import { corDe, ehCoop } from '../cena/foco.js';
+import { resumoDaCarga } from './carga.js';
 import { el, relogio } from './comum.js';
 import { caveira } from './pirata.js';
 import { arrastarTroca, criarVitrine, vizinho } from './vitrine.js';
@@ -144,7 +145,7 @@ export function criarTelasDeSala({ acoes, abrir, botao, botaoSom, atual }) {
       campoCodigo()));
   }
 
-  function menu() {
+  function menu(mundo) {
     let certeza = false;
     const sair = botao('secundario', '🏳️ Abandonar', () => {
       if (certeza) return acoes.sairDaSala();
@@ -153,7 +154,7 @@ export function criarTelasDeSala({ acoes, abrir, botao, botaoSom, atual }) {
       sair.classList.add('perigo');
     });
     abrir('menu', el('div', { class: 'tela pergaminho' },
-      titulo('Mar aberto'), el('p', { class: 'suave' }, 'Aqui o mar não para, capitão!'),
+      titulo('Mar aberto'), el('p', { class: 'suave' }, 'Aqui o mar não para, capitão!'), resumoDaCarga(mundo.jogador),
       el('div', { class: 'acoes' }, botao('principal', '▶ Voltar à briga', () => acoes.continuar()),
         botaoSom('secundario', (ligado) => (ligado ? '🔊 Som ligado' : '🔇 Som desligado')), sair)));
   }

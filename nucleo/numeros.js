@@ -1,10 +1,13 @@
-// Transforma dados + níveis + passivos nos números que valem agora.
+// Transforma dados + níveis + poderes nos números que valem agora.
 import { moduloPorId } from './dados/modulos.js';
-import { passivoPorId } from './dados/passivos.js';
+import { poderPorId } from './dados/poderes.js';
 
-export function calcularAtributos(passivos) {
-  const a = { dano: 1, velocidade: 1, giro: 1, vida: 1, armadura: 0, coleta: 1, regeneracao: 0, alcance: 1, recarga: 1, critico: 0.03, experiencia: 1 };
-  for (const [id, n] of Object.entries(passivos)) passivoPorId(id).aplicar(a, n);
+export function calcularAtributos(poderes) {
+  const a = { dano: 1, velocidade: 1, giro: 1, vida: 1, armadura: 0, coleta: 1, regeneracao: 0, alcance: 1, recarga: 1, critico: 0.03, experiencia: 1, tamanho: 1, cadencia: 1, projeteis: 0, perfura: 0, area: 1, escala: 1 };
+  for (const [id, n] of Object.entries(poderes)) {
+    for (const [campo, porRaridade] of Object.entries(poderPorId(id).a ?? {})) a[campo] += porRaridade[n - 1];
+  }
+  a.recarga = 1 / a.cadencia;
   return a;
 }
 
@@ -24,19 +27,27 @@ export function numerosDoModulo(modulo, atributos) {
   b.dano *= atributos.dano;
   b.recarga *= atributos.recarga;
   if (b.alcance && (dados.forma === 'bala' || dados.forma === 'lob' || dados.forma === 'raio')) b.alcance *= atributos.alcance;
-  if (dados.forma === 'bala') b.velocidade *= atributos.alcance;
+  if (dados.forma === 'bala') { b.velocidade *= atributos.alcance; b.perfura = (b.perfura ?? 0) + atributos.perfura; }
+  // o que não tem projétil ou raio de explosão ganha alcance no lugar
+  if (b.quantidade) b.quantidade += atributos.projeteis; else if (b.alcance) b.alcance *= 1 + 0.12 * atributos.projeteis;
+  if (b.area) b.area *= atributos.area; else if (b.alcance && dados.forma !== 'bala' && dados.forma !== 'raio') b.alcance *= 1 + (atributos.area - 1) * 0.6;
   return b;
 }
 
-const ROTULO = { dano: 'dano', recarga: 'recarga', alcance: 'alcance', area: 'área', arco: 'abertura', duracao: 'duração', empurrao: 'empurrão', velocidade: 'velocidade', lentidao: 'lentidão' };
-const EXTRA = { quantidade: 'projétil', perfura: 'perfuração', saltos: 'salto' };
-// "+30% dano, +1 projétil": o que o nível seguinte traz
-export function descreverNivel(id, nivel) {
-  const partes = [];
-  for (const [k, v] of Object.entries(moduloPorId(id).niveis[nivel - 2])) {
-    if (k === 'mais') for (const [c, n] of Object.entries(v)) partes.push(`+${n} ${EXTRA[c]}`);
-    else if (k === 'recarga') partes.push(`recarga ${Math.round((1 - v) * 100)}% menor`);
-    else partes.push(`+${Math.round((v - 1) * 100)}% ${ROTULO[k]}`);
+const EXTRA = { quantidade: ['projétil', 'projéteis'], perfura: ['bicho atravessado', 'bichos atravessados'], saltos: ['salto', 'saltos'] };
+const PALAVRA = { dano: 'forte', recarga: 'rápido', alcance: 'longe', area: 'largo', arco: 'aberto', duracao: 'duradouro', empurrao: 'bruto', velocidade: 'veloz', lentidao: 'grudento' };
+// o que muda de um nível a outro, em palavras: "+1 projétil, muito mais forte, mais rápido"
+export function descreverNiveis(id, de, ate) {
+  const vezes = {};
+  const mais = {};
+  for (const nivel of moduloPorId(id).niveis.slice(de - 1, ate - 1)) {
+    for (const [k, v] of Object.entries(nivel)) {
+      if (k === 'mais') for (const [c, n] of Object.entries(v)) mais[c] = (mais[c] ?? 0) + n;
+      else vezes[k] = (vezes[k] ?? 1) * (k === 'recarga' ? 1 / v : v);
+    }
   }
-  return partes.join(', ');
+  const quanto = (v) => (v >= 1.7 ? 'muito mais' : v >= 1.28 ? 'bem mais' : 'mais');
+  const partes = [...Object.entries(mais).map(([c, n]) => `+${n} ${EXTRA[c][n > 1 ? 1 : 0]}`), ...Object.entries(vezes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${quanto(v)} ${PALAVRA[k]}`)];
+  const texto = partes.slice(0, 3).join(', '); // o que mais muda basta
+  return `${texto[0].toUpperCase()}${texto.slice(1)}.`;
 }

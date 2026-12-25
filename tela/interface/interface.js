@@ -1,11 +1,11 @@
 // Telas que param o jogo (porto, cartas, pausa e fim) e a ligação com o painel da partida.
 import { TITULO } from '../../nucleo/config.js';
 import { INIMIGOS } from '../../nucleo/dados/inimigos.js';
-import { moduloPorId } from '../../nucleo/dados/modulos.js';
 import { navioPorId } from '../../nucleo/dados/navios.js';
 import { PRAZO } from '../../nucleo/progresso.js';
-import { casco } from './casco.js';
-import { descreverModulo, el, fichas, moduloEvolui, relogio } from './comum.js';
+import { resumoDaCarga } from './carga.js';
+import { desenharCarta } from './cartas.js';
+import { el, relogio } from './comum.js';
 import { criarPainel } from './painel.js';
 import { criarTelasDeSala } from './sala.js';
 import { caveira, falaDoAlgoz, mapa } from './pirata.js';
@@ -108,89 +108,24 @@ export function criarInterface(acoes) {
     guarda.hidden = !(mundo.jogador.protegido > 0);
     return { no: el('div', { class: 'linha-prazo' }, guarda, el('div', { class: 'barra prazo', 'aria-label': 'Tempo para escolher' }, cheio)), cheio, guarda };
   }
-  function dica(o, j) {
-    if (o.tipo === 'modulo-novo' || o.tipo === 'modulo-nivel') {
-      const p = moduloEvolui(o.id);
-      return p && `${j.passivos[p.id] ? '✔ ' : ''}Evolui com ${p.icone} ${p.nome}`;
-    }
-    if (o.tipo !== 'passivo') return null;
-    const armas = j.encaixes.filter((e) => e.modulo && !e.modulo.evoluido && moduloEvolui(e.modulo.id)?.id === o.id).map((e) => moduloPorId(e.modulo.id));
-    return armas.length ? `Evolui ${armas.map((m) => `${m.icone} ${m.nome}`).join(' e ')}` : null;
-  }
-
   function escolha(mundo) {
     const j = mundo.jogador;
     const bau = mundo.origemOpcoes === 'bau';
-    const tocar = (i) => {
-      const o = mundo.opcoes[i];
-      if (!o) return;
-      if (o.tipo === 'modulo-novo' && o.encaixes.length > 1) lugar(mundo, i);
-      else acoes.escolher(i);
-    };
-    const cartas = mundo.opcoes.map((o, i) => {
-      const tipo = o.tipo === 'evolucao' ? 'evolucao' : o.tipo === 'passivo' || o.tipo === 'reparo' ? 'navio' : moduloPorId(o.id).encaixe;
-      const selo = o.tipo === 'evolucao' ? '★ MÁXIMO' : o.tipo === 'reparo' ? '' : o.nivel === 1 ? 'NOVO' : `nível ${o.nivel}`;
-      const extra = dica(o, j);
-      return botao(`carta tipo-${tipo}`, [
-        el('span', { class: 'figura' }, o.icone),
-        el('span', { class: 'corpo' },
-          el('span', { class: 'etiquetas' }, el('em', {}, o.rotulo), selo && el('em', { class: o.nivel === 1 ? 'novo' : 'nivel' }, selo)),
-          el('b', {}, o.nome),
-          el('span', {}, o.texto),
-          o.troca && el('small', { class: 'aviso-troca' }, '⇄ Sem vaga: troca uma arma'),
-          extra && el('small', {}, extra)),
-      ], () => tocar(i));
-    });
+    const cartas = mundo.opcoes.map((o, i) => desenharCarta(o, j, botao, () => acoes.escolher(i)));
     const trocar = botao('secundario', `🔄 Trocar cartas (${mundo.trocas})`, () => acoes.trocar(), { disabled: mundo.trocas <= 0 });
     const prazo = linhaDoPrazo(mundo);
     abrir('escolha', el('div', { class: `tela larga${bau ? ' do-bau' : ''}${mundo.duelo ? ' no-mar' : ''}` },
-      el('header', {}, el('h2', {}, bau ? '🎁 Baú do tesouro!' : `🏴‍☠️ Nível ${mundo.nivel}!`), el('p', {}, bau ? 'Saque o que quiser levar, capitão' : 'Escolha seu saque, capitão')),
+      el('header', {}, el('h2', {}, bau ? '🎁 Baú do tesouro!' : `🏴‍☠️ Nível ${mundo.nivel}!`), el('p', {}, 'Toque em uma carta')),
       prazo.no,
-      el('div', { class: 'cartas' }, cartas), trocar));
+      el('div', { class: `cartas${cartas.length > 3 ? ' quatro' : ''}` }, cartas), trocar));
     ({ cheio: barraPrazo, guarda: escudo } = prazo);
     teclar = (e) => {
-      const n = ['1', '2', '3'].indexOf(e.key);
-      if (n >= 0 && livre()) tocar(n);
+      const n = Number(e.key) - 1;
+      if (mundo.opcoes[n] && livre()) acoes.escolher(n);
     };
   }
 
-  // segundo passo: em qual encaixe vai a arma nova
-  function lugar(mundo, indice) {
-    const o = mundo.opcoes[indice];
-    const j = mundo.jogador;
-    const n = navioPorId(j.navio);
-    const posicoes = n.estagios.flat();
-    const vagas = j.encaixes.map((e) => ({ ...posicoes.find((p) => p.id === e.id), modulo: e.modulo }));
-    const altura = Math.round(Math.max(230, Math.min(360, innerHeight - (innerHeight < 500 ? 40 : 330))));
-    const desenho = casco({ largura: Math.round(Math.min(230, altura * 0.66)), altura, bolinha: altura < 300 ? 46 : 54, cor: n.cor, vagas }, (v) => {
-      const pode = o.encaixes.includes(v.id);
-      const m = v.modulo && descreverModulo(v.modulo);
-      const filhos = [m ? m.icone : pode ? '+' : '', v.modulo && el('small', {}, v.modulo.evoluido ? '★' : v.modulo.nivel)];
-      return pode
-        ? botao('alvo', filhos, () => acoes.escolher(indice, v.id), { 'aria-label': `${v.id}: ${m ? `trocar ${m.nome}` : 'vazio'}` })
-        : el('span', { class: m ? 'ja' : 'depois' }, filhos);
-    });
-    const ocupados = o.troca ? j.encaixes.filter((e) => o.encaixes.includes(e.id) && e.modulo) : [];
-    const voltar = () => escolha(mundo);
-    const prazo = linhaDoPrazo(mundo);
-    abrir('escolha', el('div', { class: 'tela lugar' },
-      el('header', {}, el('h2', {}, `${o.icone} ${o.nome}`), el('p', {}, o.troca ? 'Toque no encaixe que vai ser trocado' : 'Toque onde instalar'), prazo.no),
-      el('div', { class: 'conves' }, el('span', { class: 'rumo' }, '▲ proa'), desenho),
-      el('div', { class: 'resto' },
-        o.troca && el('p', { class: 'alerta' }, '⚠ A arma que sair perde todos os níveis: ', ocupados.map((e) => `${descreverModulo(e.modulo).icone} ${descreverModulo(e.modulo).nome} (nível ${e.modulo.nivel})`).join(', ')),
-        botao('secundario', '‹ Voltar às cartas', voltar))));
-    ({ cheio: barraPrazo, guarda: escudo } = prazo);
-    teclar = (e) => { if (e.code === 'Escape') voltar(); };
-  }
-
   // ---------- pausa e fim ----------
-  function armas(j) {
-    const lista = j.encaixes.filter((e) => e.modulo).map(({ tipo, modulo: m }) => {
-      const d = descreverModulo(m);
-      return el('li', { class: `tipo-${tipo}${m.evoluido ? ' evoluida' : ''}` }, el('span', { class: 'figura' }, d.icone), el('b', {}, d.nome), el('small', {}, m.evoluido ? '★' : `nível ${m.nivel}`));
-    });
-    return el('ul', { class: 'armas' }, lista);
-  }
   const numeros = (lista) => el('div', { class: 'numeros' }, lista.map(([valor, rotulo]) => el('div', {}, el('b', {}, valor), rotulo)));
 
   function pausa(mundo) {
@@ -207,7 +142,7 @@ export function criarInterface(acoes) {
       caveira('caveira brasao'),
       el('h2', {}, 'Âncora ao mar'),
       el('p', { class: 'suave' }, `${n.icone} ${n.nome} · nível ${mundo.nivel} · ${relogio(mundo.tempo)} · 💀 ${mundo.abates}`),
-      corda(), armas(j), fichas(j),
+      corda(), resumoDaCarga(j),
       el('div', { class: 'acoes' }, botao('principal', '▶ Continuar', () => acoes.continuar()), sair,
         botaoSom('secundario', (ligado) => (ligado ? '🔊 Som ligado' : '🔇 Som desligado')))));
     teclar = (e) => { if (e.code === 'Escape' || e.code === 'KeyP') acoes.continuar(); };
@@ -229,7 +164,7 @@ export function criarInterface(acoes) {
       mapa(),
       novoRecorde && el('p', { class: 'fita' }, '⭐ Novo recorde!'),
       numeros([[relogio(mundo.tempo), 'tempo'], [mundo.nivel, 'nível'], [mundo.abates, 'abates'], [Math.round(mundo.danoCausado).toLocaleString('pt-BR'), 'dano']]),
-      armas(j), fichas(j),
+      resumoDaCarga(j),
       el('div', { class: 'acoes' }, botao('principal', '⚓ Zarpar de novo', () => acoes.jogar(j.navio)), botao('secundario', 'Voltar ao porto', () => acoes.sair()))));
     teclar = () => {};
   }

@@ -9,6 +9,7 @@ import { criarEfeitos } from './cena/efeitos.js';
 import { PESSOAIS, alheio, ehCoop, foco, seguido, seguir } from './cena/foco.js';
 import { criarMar } from './cena/mar.js';
 import { criarNavio } from './cena/navio.js';
+import { criarPoderes } from './cena/poderes.js';
 import { criarTiros } from './cena/tiros.js';
 import { criarControles } from './controles.js';
 import { criarInterface } from './interface/interface.js';
@@ -21,7 +22,7 @@ const canvas = document.getElementById('jogo');
 const palco = criarPalco(canvas);
 const controles = criarControles(canvas);
 const som = criarSom();
-const partes = [criarClima, criarMar, criarCenario, criarNavio, criarBichos, criarTiros, criarEfeitos].map((criar) => criar(palco));
+const partes = [criarClima, criarMar, criarCenario, criarNavio, criarBichos, criarTiros, criarPoderes, criarEfeitos].map((criar) => criar(palco));
 
 let nome = ler('nome', '');
 // cada nome tem os seus recordes, mesmo dividindo o aparelho
@@ -76,8 +77,8 @@ const tela = criarInterface({
     som.musica('partida');
     continuar();
   },
-  escolher(indice, encaixe) {
-    if (modo === 'duelo') { sessao.escolher(indice, encaixe); tela.fechar(); controles.soltarTudo(); } else if (escolherOpcao(mundo, indice, encaixe)) continuar();
+  escolher(indice) {
+    if (modo === 'duelo') { sessao.escolher(indice); tela.fechar(); controles.soltarTudo(); } else if (escolherOpcao(mundo, indice)) continuar();
   },
   trocar() { if (modo === 'duelo') sessao.trocar(); else if (trocarOpcoes(mundo)) tela.escolha(mundo); },
   pausar,
@@ -260,7 +261,7 @@ function vigiarDuelo(dt) { // dt do relógio de parede: aparelho lento não atra
 }
 
 function pausar() {
-  if (modo === 'duelo') { if (!tela.aberta() && !acabou) tela.menu(); return; }
+  if (modo === 'duelo') { if (!tela.aberta() && !acabou) tela.menu(mundo); return; }
   if (modo !== 'jogando' || mundo.estado !== 'jogando') return;
   modo = 'parado';
   tela.pausa(mundo);

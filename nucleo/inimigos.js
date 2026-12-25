@@ -5,7 +5,7 @@ import { ROTEIRO, curva } from './dados/roteiro.js';
 import { aparadoNaProa } from './armas/comum.js';
 import { ferirInimigo, ferirJogador } from './dano.js';
 import { DUELO, emCoop, engrossar } from './duelo.js';
-import { cadaNavio, mirar, revezar, vivos } from './frota.js';
+import { cadaNavio, comNavio, mirar, navioDe, revezar, vivos } from './frota.js';
 import { VOLTA, limitar } from './geometria.js';
 import { inimigosEm } from './grade.js';
 import { efeitoDaMare } from './mares.js';
@@ -275,7 +275,8 @@ export function passoInimigos(mundo, dt) {
       i.tiqueFogo += dt;
       if (i.tiqueFogo >= TIQUE_FOGO) {
         i.tiqueFogo -= TIQUE_FOGO;
-        ferirInimigo(mundo, i, i.danoFogo * TIQUE_FOGO, { silencioso: true });
+        // o abate é de quem pôs fogo, não de quem o bicho persegue
+        comNavio(mundo, navioDe(mundo, i.autorFogo), () => ferirInimigo(mundo, i, i.danoFogo * TIQUE_FOGO, { silencioso: true }));
         if (i.vida <= 0) continue;
       }
     } else i.danoFogo = 0;

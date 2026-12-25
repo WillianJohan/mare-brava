@@ -4,9 +4,9 @@ import { ROTEIRO } from '../../nucleo/dados/roteiro.js';
 import { ABERTURA, ADIANTE, ALTURA, RECUO, distanciaDaCamera } from '../cena/enquadre.js';
 import { INIMIGOS } from '../../nucleo/dados/inimigos.js';
 import { moduloPorId } from '../../nucleo/dados/modulos.js';
-import { passivoPorId } from '../../nucleo/dados/passivos.js';
 import { xpParaSubir } from '../../nucleo/progresso.js';
-import { descreverModulo, el, relogio } from './comum.js';
+import { LUGAR, cascoDoNavio } from './carga.js';
+import { el, relogio } from './comum.js';
 import { DUELO } from '../../nucleo/duelo.js';
 import { PESSOAIS, alheio, corDe, ehCoop, foco } from '../cena/foco.js';
 import { criarHudDuelo, nomeDe } from './duelo.js';
@@ -41,7 +41,6 @@ export function criarPainel(acoes) {
   const botaoSom = el('button', { type: 'button', class: 'redondo', ao: () => { acoes.som.alternar(); somMudou(); botaoSom.blur(); } });
   const botaoPausa = el('button', { type: 'button', class: 'redondo pausa', 'aria-label': 'Pausar', ao: () => { botaoPausa.blur(); acoes.pausar(); } });
   const encaixes = el('div', { class: 'encaixes' });
-  const passivos = el('div', { class: 'passivos' });
   const chefeNome = el('span');
   const chefeVida = el('i');
   const chefe = el('div', { class: 'barra chefe', hidden: true }, chefeVida, chefeNome);
@@ -65,7 +64,7 @@ export function criarPainel(acoes) {
     const icone = el('b');
     return { no: el('div', { class: 'seta', hidden: true }, ponta, icone), ponta, icone };
   });
-  const carga = el('div', { class: 'carga' }, encaixes, passivos);
+  const carga = el('div', { class: 'carga' }, encaixes);
   const hud = el('div', { class: 'hud' },
     el('div', { class: 'barras' }, barraVida, el('div', { class: 'linha-xp' }, nivel, el('div', { class: 'barra xp' }, xp))),
     el('div', { class: 'botoes' }, botaoSom, botaoPausa),
@@ -115,11 +114,8 @@ export function criarPainel(acoes) {
   }
 
   function encaixar(j) {
-    const chave = j.encaixes.map((e) => `${e.id}:${e.modulo?.id}:${e.modulo?.nivel}:${e.modulo?.evoluido}`).join() + JSON.stringify(j.passivos);
-    if (!mudou('carga', chave)) return;
-    encaixes.replaceChildren(...j.encaixes.map(({ tipo, modulo: m }) => el('span', { class: `casa tipo-${tipo}${m ? '' : ' vazia'}${m?.evoluido ? ' evoluida' : ''}` },
-      m ? descreverModulo(m).icone : '', m ? el('small', {}, m.evoluido ? '★' : m.nivel) : '')));
-    passivos.replaceChildren(...Object.entries(j.passivos).map(([id, n]) => el('span', { class: 'casa' }, passivoPorId(id).icone, el('small', {}, n))));
+    const chave = `${j.navio}${j.encaixes.map((e) => `${e.id}:${e.modulo?.id}:${e.modulo?.nivel}:${e.modulo?.evoluido}`).join()}`;
+    if (mudou('carga', chave)) encaixes.replaceChildren(cascoDoNavio(j, { altura: innerHeight < 500 ? 96 : 112, bolinha: 25 }));
   }
 
   // projeta um ponto do mar com a mesma câmera de cena/base.js; devolve -1..1 quando está à vista
@@ -154,7 +150,7 @@ export function criarPainel(acoes) {
     // o que passa por cima das setas: a que cairia atrás vai para o lado
     const caixa = (no, pai) => ({ e: hud.offsetLeft + (pai?.offsetLeft ?? 0) + no.offsetLeft, c: hud.offsetTop + (pai?.offsetTop ?? 0) + no.offsetTop, l: no.offsetWidth, a: no.offsetHeight });
     const caixas = [onda, aviso, tesouro].filter((no) => !no.hidden && no.offsetWidth && (no !== aviso || no.classList.contains('visivel'))).map((no) => caixa(no, avisos));
-    if (deitado) caixas.unshift(caixa(encaixes), caixa(passivos));
+    if (deitado) caixas.unshift(caixa(encaixes));
     setas.forEach((seta, k) => {
       const alvo = alvos[k];
       const n = alvo && ondeEsta(olho, alvo.p);
@@ -313,6 +309,7 @@ export function criarPainel(acoes) {
       else if (e.tipo === 'chefe-morto') avisar(`${nome()} afundou!`, '', 'ouro', 3);
       else if (e.tipo === 'mare') avisar(ROTEIRO.mares[e.mare].nome, ROTEIRO.mares[e.mare].texto, e.mare === 'frenesi' ? 'perigo' : 'ouro', 3, 3);
       else if (e.tipo === 'mare-fugiu') avisar('O marcado fugiu!', '', '', 2);
+      else if (e.tipo === 'instalou') { if (e.nova && !alheio(e, mundo)) avisar(`${moduloPorId(e.id).nome} ${LUGAR[moduloPorId(e.id).encaixe]}!`, '', 'ouro', 2, 1.8); }
       else if (e.tipo === 'evolucao') avisar(moduloPorId(e.id).evolucao.nome, 'Arma evoluída!', 'ouro', 3);
       else if (e.tipo === 'tesouro-surgiu') avisar('Ilha do Tesouro à vista!', 'Siga a seta e fique no círculo', 'ouro', 3, 3);
       else if (e.tipo === 'tesouro-conquistado') avisar('Tesouro conquistado!', 'Os cofres estão cheios, capitão', 'ouro', 3);
@@ -326,7 +323,7 @@ export function criarPainel(acoes) {
         resta = 0;
         if (e.tipo === 'onda-surfada') avisar('Surfou! 🏄', '', 'mar', 1, 1.4);
         else avisar('A onda pegou de lado!', '', 'perigo', 2, 1.6);
-      } else if (e.tipo === 'estagio') avisar('Seu navio cresceu!', 'Casco maior e encaixe novo', 'ouro', 3);
+      } else if (e.tipo === 'estagio') avisar('Seu navio cresceu!', 'Casco maior e lugar para mais uma arma', 'ouro', 3);
       else if (e.tipo === 'dano-jogador' && (mundo !== mundoAtual || mundo.tempo - ultimoDano > 0.3)) {
         ultimoDano = mundo.tempo;
         const forte = Math.min(1, 0.45 + (e.dano / mundo.jogador.vidaMax) * 4);

@@ -15,7 +15,7 @@ const perto = (j, o, folga = 0) => Math.abs(o.x - j.x) <= ALCANCE + folga && Mat
 // ---------- eventos ----------
 const PESSOAIS = new Set(['dano-jogador', 'nivel', 'cartas', 'bau', 'estagio', 'evolucao', 'coleta', 'cura', 'onda-surfada', 'onda-bateu']);
 // só enfeite e barulho no lugar: longe da vista não precisa ir
-const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago']);
+const LOCAIS = new Set(['tiro', 'acerto', 'explosao', 'raio', 'chama', 'nova', 'relampago', 'instalou', 'bolha-estourou']);
 
 // de onde o dono do navio olha: eliminado, ele assiste a quem sobrou
 export const olhos = (mundo, j) => (j.vidas > 0 ? [j] : [j, ...mundo.jogadores.filter((o) => o !== j && o.vidas > 0)]);
@@ -79,11 +79,15 @@ function diferencas(conhecidos, lista, assinatura, completo) {
   return [novos, sumiram];
 }
 
-const ficha = (j) => [j.id, j.nome, j.navio, j.estagio, j.nivel, j.vidas, j.passivos,
+const ficha = (j) => [j.id, j.nome, j.navio, j.estagio, j.nivel, j.vidas, j.poderes,
   j.encaixes.filter((e) => e.modulo).map((e) => [e.id, e.modulo.id, e.modulo.nivel, +e.modulo.evoluido])];
 
+// dos poderes, só o que se vê: segundos até a bolha voltar, escudo, fúria e o ralo
+const noAr = ({ bolha = 0, escudo = 0, furioso = 0, ralo }) => aparar([Math.ceil(bolha), Math.round(escudo), +(furioso > 0), ralo ? [r2(ralo.x), r2(ralo.z), r2(ralo.resta)] : 0]);
+const lerNoAr = ([bolha = 0, escudo = 0, furioso = 0, ralo] = []) => ({ bolha, escudo, furioso, ralo: ralo ? { x: ralo[0], z: ralo[1], resta: ralo[2] } : null });
+
 const navio = (j) => [j.id, r2(j.x), r2(j.z), r2(j.rumo), r2(j.vel), r2(j.vx), r2(j.vz), r2(j.curva), r2(j.vida), r2(j.invulneravel),
-  r2(j.vento), r2(j.lento), r2(j.protegido), Number.isFinite(j.afundado) ? r2(j.afundado) : -1, j.vidas, j.afundou, +j.saiu, +(j.opcoes.length > 0), j.abates, Math.round(j.danoCausado)];
+  r2(j.vento), r2(j.lento), r2(j.protegido), Number.isFinite(j.afundado) ? r2(j.afundado) : -1, j.vidas, j.afundou, +j.saiu, +(j.opcoes.length > 0), j.abates, Math.round(j.danoCausado), noAr(j.pod)];
 
 // inimigo é o grosso do retrato: id, posição e rumo vão como diferença do anterior (inteiros em cm e centirradianos)
 function inimigo(i, antes, idAnterior) {
@@ -153,7 +157,7 @@ export function criarEmissor(id) {
     });
 
     const [p, px] = diferencas(tiros, mundo.projeteis.filter((o) => aVista(o) || (o.arco && aVista(o.arco.para))),
-      (o) => (o.orbita ? `${o.orbita.quantidade},${o.giro},${o.distancia},${o.evoluido}` : ''), projetil);
+      (o) => (o.orbita ? `${o.orbita.quantidade},${o.giro},${o.distancia},${o.evoluido}` : o.arco ? '' : Math.round(o.rumo * 8)), projetil) /* tiro que faz curva ou pula vai de novo */;
     const [z, zx] = diferencas(zonas, mundo.zonas.filter((o) => !o.acabou && aVista(o, Math.max(o.raio, o.comprimento / 2))),
       (o) => `${o.tipo},${o.duracao}`, zona);
     const perolas = mundo.coletaveis.filter((o) => o.tipo === 'bau' || aVista(o));
@@ -178,10 +182,10 @@ const giro = (a, b, k) => a + (((((b - a + Math.PI) % VOLTA) + VOLTA) % VOLTA) -
 const mistura = (a, b, k) => a + (b - a) * k;
 const SALTO = 15; // mais que isso é sumir e reaparecer, não andar
 
-function aplicarFicha(mundo, [id, nome, navioId, estagio, nivel, vidas, passivos, modulos]) {
+function aplicarFicha(mundo, [id, nome, navioId, estagio, nivel, vidas, poderes, modulos]) {
   const j = mundo.jogadores.find((o) => o.id === id);
   if (!j) return;
-  Object.assign(j, { nome, navio: navioId, estagio, nivel, vidas, passivos: { ...passivos } });
+  Object.assign(j, { nome, navio: navioId, estagio, nivel, vidas, poderes: { ...poderes } });
   recalcular(mundo, j);
   for (const e of j.encaixes) {
     const dado = modulos.find((m) => m[0] === e.id);
@@ -193,8 +197,8 @@ function aplicarFicha(mundo, [id, nome, navioId, estagio, nivel, vidas, passivos
   }
 }
 
-export const lerNavio = ([id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado, vidas, afundou, saiu, escolhendo, abates, danoCausado]) =>
-  ({ id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado: afundado < 0 ? Infinity : afundado, vidas, afundou, saiu: !!saiu, escolhendo: !!escolhendo, abates, danoCausado });
+export const lerNavio = ([id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado, vidas, afundou, saiu, escolhendo, abates, danoCausado, pod]) =>
+  ({ id, x, z, rumo, vel, vx, vz, curva, vida, invulneravel, vento, lento, protegido, afundado: afundado < 0 ? Infinity : afundado, vidas, afundou, saiu: !!saiu, escolhendo: !!escolhendo, abates, danoCausado, pod: lerNoAr(pod) });
 
 // chamado na ordem de chegada: desfaz as diferenças e deixa a interpolação com mapas à mão
 function criarLeitor() {

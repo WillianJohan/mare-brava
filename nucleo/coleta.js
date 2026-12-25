@@ -4,6 +4,7 @@ import { inimigosEm } from './grade.js';
 import { curar, ferirInimigo } from './dano.js';
 import { repartirColheita } from './duelo.js';
 import { efeitoDaMare } from './mares.js';
+import { aoColher } from './poderes.js';
 import { abrirBau, ganharXp } from './progresso.js';
 
 export function soltar(mundo, tipo, x, z, valor = 0) {
@@ -20,7 +21,7 @@ export function soltar(mundo, tipo, x, z, valor = 0) {
 export function atrair(c, j) { c.puxado = true; c.para = j.id; }
 
 const EFEITOS = {
-  xp: (mundo, c) => repartirColheita(mundo, (parte) => ganharXp(mundo, c.valor * parte)),
+  xp: (mundo, c) => repartirColheita(mundo, (parte) => { ganharXp(mundo, c.valor * parte); aoColher(mundo); }),
   cura: (mundo) => curar(mundo, mundo.jogador.vidaMax * 0.25),
   ima: (mundo) => { for (const c of mundo.coletaveis) if (c.tipo === 'xp') atrair(c, mundo.jogador); },
   vento: (mundo) => { mundo.jogador.vento = 7; },

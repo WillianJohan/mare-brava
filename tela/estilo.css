@@ -67,14 +67,9 @@ button:disabled { opacity: .55; cursor: default; }
 .marco.passado { filter: grayscale(1) brightness(.8); }
 .abates { grid-area: abates; justify-self: end; font-size: 17px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 var(--tinta), 0 0 6px var(--tinta); white-space: nowrap; }
 .carga { grid-area: carga; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-.encaixes, .passivos { display: flex; flex-wrap: wrap; gap: 5px; }
-.casa { position: relative; width: 34px; height: 34px; display: grid; place-items: center; font-size: 19px; line-height: 1; background: var(--papel); border: 2.5px solid var(--tinta); border-radius: 10px; box-shadow: inset 0 -5px 0 var(--cor, var(--corda)); color: var(--tinta); }
-.casa small { position: absolute; right: -4px; bottom: -4px; min-width: 16px; height: 16px; border-radius: 9px; background: var(--tinta); color: #fff; font: 900 11px/16px system-ui, sans-serif; text-align: center; }
-.casa.vazia { background: #0004; border: 2.5px dashed var(--cor); box-shadow: none; }
-.casa.evoluida { background: var(--ouro); }
-.casa.evoluida small { background: #c2570a; }
-.passivos .casa { width: 30px; height: 30px; font-size: 17px; border-radius: 50%; box-shadow: none; }
-.passivos .casa small { right: -5px; bottom: -5px; min-width: 14px; height: 14px; font-size: 10px; line-height: 14px; }
+.encaixes .casco { filter: drop-shadow(0 3px 0 #0005); opacity: .94; }
+.encaixes .vaga { border-width: 2px; }
+.encaixes .vaga small { right: -5px; bottom: -5px; min-width: 14px; height: 14px; font-size: 10px; line-height: 14px; }
 .chefe { grid-area: chefe; height: 24px; width: min(100%, 460px); justify-self: center; }
 .chefe i { background: #e5402f; }
 
@@ -133,9 +128,7 @@ button:disabled { opacity: .55; cursor: default; }
   #minas { bottom: calc(var(--safe-b) + 6%); }
 }
 @media (min-width: 900px) and (min-height: 600px) {
-  .casa { width: 42px; height: 42px; font-size: 24px; }
-  .passivos .casa { width: 32px; height: 32px; font-size: 17px; }
-}
+    }
 
 /* ---------- telas por cima do jogo e a de entrada ---------- */
 #telas {
@@ -199,7 +192,6 @@ body.porto canvas#jogo { height: min(100vw, calc(var(--alto) + 14px)); }
 .vaga.ja { background: var(--cor); border: 2.5px solid var(--tinta); }
 .vaga.depois { border: 2.5px dashed var(--tinta); background: #fff4; box-shadow: inset 0 0 0 2px var(--cor); }
 .vaga small { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--tinta); color: #fff; font: 900 12px/18px system-ui, sans-serif; }
-button.vaga.alvo { background: var(--papel); border: 4px solid var(--tinta); box-shadow: 0 0 0 4px var(--cor), 0 0 0 7px #fff; animation: chamar .7s ease-in-out infinite alternate; }
 
 /* cartas */
 .tela.larga { width: min(100%, 440px); }
@@ -215,15 +207,6 @@ button.vaga.alvo { background: var(--papel); border: 4px solid var(--tinta); box
 .carta .figura { flex: none; width: 66px; height: 66px; display: grid; place-items: center; font-size: 40px; line-height: 1; background: var(--cor); border: 3px solid var(--tinta); border-radius: 18px; box-shadow: inset 0 -6px 0 #0003; }
 .corpo { display: grid; gap: 2px; min-width: 0; }
 .corpo b { font-size: 18px; font-weight: 900; line-height: 1.15; }
-.corpo small { font-size: 12.5px; font-weight: 800; color: #1d6f8c; }
-.corpo small.aviso-troca { color: #b4361c; }
-.etiquetas { display: flex; flex-wrap: wrap; gap: 5px; }
-.etiquetas em { font-style: normal; font-weight: 900; font-size: 11px; line-height: 1; text-transform: uppercase; letter-spacing: .6px; padding: 4px 8px; border-radius: 99px; background: var(--cor); color: var(--tinta); }
-.etiquetas em.nivel { background: var(--tinta); color: #fff; }
-.etiquetas em.novo { background: var(--ouro); box-shadow: 0 0 0 2px var(--tinta); }
-.carta.tipo-evolucao { background: linear-gradient(115deg, #ffd23f 30%, #fff6c2 45%, #ffd23f 60%, #ffb51f); background-size: 250% 100%; animation: virar .3s backwards ease-out, brilhar 2s linear infinite; box-shadow: inset 0 0 0 4px #fff7, 0 0 24px #ffd23f, 0 6px 0 var(--tinta); }
-.carta.tipo-evolucao .figura { background: #fff6c2; }
-.carta.tipo-evolucao small { color: var(--tinta); }
 .do-bau header h2 { color: var(--ouro); }
 .tela > .secundario { justify-self: center; margin-bottom: 5px; }
 @media (min-width: 680px) and (orientation: landscape), (min-width: 900px) {
@@ -231,22 +214,38 @@ button.vaga.alvo { background: var(--papel); border: 4px solid var(--tinta); box
   .cartas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .carta { flex-direction: column; text-align: center; padding: 16px 12px; justify-content: flex-start; }
   .carta .corpo { justify-items: center; }
-  .etiquetas { justify-content: center; }
 }
 
-.conves { display: grid; justify-items: center; gap: 4px; }
-.conves .rumo { color: #fff; font-size: 13px; font-weight: 800; }
-.lugar .resto { display: grid; gap: 10px; justify-items: center; padding-bottom: 5px; }
-.alerta { padding: 8px 12px; font-size: 13.5px; font-weight: 800; background: #ffd0c0; border: 3px solid var(--tinta); border-radius: 14px; }
+
+/* raridade: cor, losangos e borda (nunca só a cor) */
+.raridade-1 { --cor: #cbb78f; --letra: #3a2213; }
+.raridade-2 { --cor: #3fae5a; --letra: #fff; }
+.raridade-3 { --cor: #2f86e6; --letra: #fff; }
+.raridade-4 { --cor: #9440dd; --letra: #ffe27a; }
+.carta { position: relative; padding-top: 30px; }
+.faixa-raridade { position: absolute; inset: 0 0 auto; height: 22px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 17px 17px 0 0; background: var(--cor); color: var(--letra); font-size: 12.5px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+.faixa-raridade i { font-style: normal; letter-spacing: 2px; }
+.raridade-2.carta { box-shadow: inset 0 0 0 4px var(--cor), inset 0 0 0 6px var(--papel), inset 0 0 0 8px var(--cor), 0 6px 0 var(--tinta); }
+.raridade-3.carta { box-shadow: inset 0 0 0 6px var(--cor), 0 0 14px #2f86e6, 0 6px 0 var(--tinta); }
+.raridade-4.carta { background: linear-gradient(115deg, #f3e2ff 30%, #fffaf0 45%, #f3e2ff 60%, #e6c8ff); background-size: 250% 100%; animation: virar .3s backwards ease-out, brilhar 2.4s linear infinite; box-shadow: inset 0 0 0 5px var(--cor), inset 0 0 0 8px var(--ouro), 0 0 24px #b566ff, 0 6px 0 var(--tinta); }
+.carta .casco { margin: 0 14px 0 8px; }
+.carta .casco svg { overflow: visible; }
+.selo-carta { justify-self: start; margin-top: 3px; padding: 2px 8px; border-radius: 99px; font-style: normal; font-size: 11.5px; font-weight: 900; background: #3a221322; }
+.selo-carta.novo { background: var(--ouro); }
+.selo-carta.evolui { background: #c2570a; color: #fff; }
+.vaga.acesa { background: var(--ouro); box-shadow: 0 0 0 2px #fff, 0 0 8px 3px #ffb51f; animation: chamar .6s ease-in-out infinite alternate; }
+.vaga.apagada { opacity: .45; }
+.vaga.evoluida { background: var(--ouro); }
+.cartas.quatro .carta { min-height: 84px; }
 
 /* pausa e fim */
-.armas { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.armas li { display: grid; justify-items: center; align-content: start; gap: 2px; width: 82px; font-size: 11.5px; line-height: 1.15; }
-.armas .figura { width: 46px; height: 46px; display: grid; place-items: center; font-size: 27px; border: 3px solid var(--tinta); border-radius: 14px; background: var(--cor); }
-.armas .evoluida .figura { background: var(--ouro); box-shadow: 0 0 10px var(--ouro); }
-.armas small { font-weight: 800; color: var(--madeira); }
-.fichas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 700; }
-.ficha { background: #3a221318; border: 2px solid #3a221355; border-radius: 99px; padding: 4px 10px; }
+.resumo-carga { display: grid; gap: 10px; text-align: left; }
+.carga-armas { display: flex; align-items: center; gap: 14px; }
+.carga-armas ul { flex: 1; min-width: 0; }
+.resumo-carga ul { list-style: none; display: grid; gap: 6px; font-size: 13px; line-height: 1.2; }
+.resumo-carga li small { display: block; font-size: 11.5px; font-weight: 700; color: var(--madeira); }
+.resumo-carga .carga-poderes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.carga-poderes li { padding: 5px 8px; border-left: 6px solid var(--cor); border-radius: 8px; background: #3a221314; }
 .brasao { font-size: 54px; line-height: 1; margin-bottom: -6px; }
 .fim h2 { font-size: 38px; font-weight: 900; }
 .vitoria h2 { color: #c77800; }
@@ -298,27 +297,18 @@ button.vaga.alvo { background: var(--papel); border: 4px solid var(--tinta); box
   .escolha .carta .figura { width: 46px; height: 46px; font-size: 29px; border-radius: 14px; }
   .corpo b { font-size: 16px; }
   .escolha .secundario { padding-block: 7px; }
-  .tela.lugar { width: min(100%, 620px); grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-  .escolha .lugar header { grid-column: 2; grid-row: 1; align-self: end; display: block; }
-  .lugar .conves { grid-column: 1; grid-row: 1 / 3; }
-  .lugar .resto { grid-column: 2; grid-row: 2; align-self: start; }
   .tela.pergaminho { width: min(100%, 640px); gap: 8px; padding-block: 16px; }
   .pergaminho .acoes { display: flex; justify-content: center; flex-wrap: wrap; }
   .pergaminho .principal { font-size: 18px; padding-block: 9px; }
   .pergaminho h2 { font-size: 28px; }
   .pergaminho .brasao, .corda, .mapa { display: none; }
-  .pergaminho .armas .figura { width: 36px; height: 36px; font-size: 21px; border-radius: 11px; }
-  .pergaminho .armas li { width: 96px; }
   .pergaminho .numeros div { padding-block: 4px; }
-  .pergaminho .fichas { gap: 4px; }
-  .pergaminho .ficha { padding-block: 2px; }
 }
 /* telas baixas em pé */
 @media (orientation: portrait) and (max-height: 700px) {
   .hud { row-gap: 6px; }
   .carga { flex-direction: row; flex-wrap: wrap; }
-  .carga .casa { width: 29px; height: 29px; font-size: 16px; }
-  #aviso b { font-size: 16px; }
+  .carga   #aviso b { font-size: 16px; }
   #onda { padding-block: 4px; }
   #onda b { font-size: 17px; }
   .quadro .bandeira { display: none; }
@@ -421,7 +411,6 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
 .linha-prazo { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .linha-prazo .prazo { flex: 1; }
 .escudo { font-size: 22px; line-height: 1; }
-.lugar header .linha-prazo { margin-top: 4px; }
 .prazo i { background: var(--ouro); }
 @media (orientation: portrait) {
   .tela.no-mar { margin-bottom: 0; gap: 8px; }
@@ -468,3 +457,13 @@ input:focus { outline: 3px solid var(--mar); outline-offset: 1px; }
   .quadro .dica-modo { display: none; }
 }
 .fim-duelo .brasao { justify-self: center; }
+/* por último: em qualquer tela o conteúdo começa abaixo da faixa da raridade */
+.cartas > .carta { padding-top: 28px; }
+.no-mar .cartas.quatro { gap: 7px; }
+.no-mar .cartas.quatro .carta { min-height: 0; padding-bottom: 5px; }
+@media (orientation: landscape) and (max-height: 500px) { .carta .casco { zoom: .72; } }
+@media (min-width: 680px) and (orientation: landscape), (min-width: 900px) {
+  .cartas.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .selo-carta { justify-self: center; }
+  .carta .casco { margin: 14px auto 0; }
+}

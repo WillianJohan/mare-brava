@@ -123,21 +123,21 @@ export function passoZonas(mundo, dt) {
 
 // quem morreu congelado pela maga evoluída solta estilhaços (antes de o mundo tirar os mortos)
 function estilhacar(mundo) {
-  let dano;
   for (const i of mundo.inimigos) {
     if (i.vida > 0 || !(i.estilhaca > 0) || !(i.gelo > 0)) continue;
-    dano ??= danoDoEstilhaco(mundo);
+    const dono = navioDe(mundo, i.autorGelo);
+    const dano = i.danoLasca || danoDoEstilhaco(dono);
     const quantos = i.estilhaca;
     i.estilhaca = 0;
     const giro = mundo.sorte.entre(0, VOLTA);
     for (let k = 0; k < quantos; k++) {
       const a = giro + (k * VOLTA) / quantos;
-      disparar(mundo, { tipo: 'estilhaco', x: i.x, z: i.z, rumo: a, vx: Math.cos(a) * 22, vz: Math.sin(a) * 22, dano, vida: 0.4, evoluido: true, atingidos: [i.id] });
+      disparar(mundo, { tipo: 'estilhaco', eco: true, autor: dono.id, x: i.x, z: i.z, rumo: a, vx: Math.cos(a) * 22, vz: Math.sin(a) * 22, dano, vida: 0.4, evoluido: true, atingidos: [i.id] });
     }
   }
 }
 
-function danoDoEstilhaco({ jogador }) {
+function danoDoEstilhaco(jogador) {
   const maga = jogador.encaixes.find((e) => e.modulo?.estado.numeros?.filhos && e.modulo.estado.numeros.elemento === 'gelo');
   return (maga?.modulo.estado.numeros.dano ?? 12) * 0.6;
 }

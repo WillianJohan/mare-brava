@@ -30,8 +30,18 @@ function afastar(pontos, d, altura) {
   }
 }
 
+// a mancha de para onde a arma atira: leque na proa e nos bordos, anel no mastro, rastro na popa
+function mancha({ tipo, z, ambos }, x, y, l, a) {
+  const cor = { fill: '#ffd23fb0', stroke: '#3a2213', 'stroke-width': 1, 'stroke-linejoin': 'round' };
+  if (tipo === 'mastro') return [caminho(`M${x - l * 0.62} ${y}a${l * 0.62} ${l * 0.62} 0 1 0 ${l * 1.24} 0a${l * 0.62} ${l * 0.62} 0 1 0 ${-l * 1.24} 0`, { fill: '#ffd23f59', stroke: '#ffb51f', 'stroke-width': 2.5, 'stroke-dasharray': '5 3' })];
+  if (tipo === 'proa') return [caminho(`M${x} ${y}L${x - l * 0.42} ${y - a * 0.34}Q${x} ${y - a * 0.46} ${x + l * 0.42} ${y - a * 0.34}Z`, cor)];
+  if (tipo === 'popa') return [caminho(`M${x - l * 0.16} ${y}L${x - l * 0.3} ${y + a * 0.34}H${x + l * 0.3}L${x + l * 0.16} ${y}Z`, cor)];
+  const lado = (s) => caminho(`M${l / 2 + s * l * 0.3} ${y}L${l / 2 + s * l * 0.95} ${y - a * 0.2}Q${l / 2 + s * l * 1.1} ${y} ${l / 2 + s * l * 0.95} ${y + a * 0.2}Z`, cor);
+  return ambos ? [lado(-1), lado(1)] : [lado(Math.sign(z) || 1)];
+}
+
 // vagas: [{ id, tipo, x, z, ambos, ... }] em fração do casco; desenhar(vaga) devolve o elemento da bolinha
-export function casco({ largura, altura, bolinha, cor, vagas }, desenhar) {
+export function casco({ largura, altura, bolinha, cor, vagas, tiro = null }, desenhar) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', `0 0 ${largura} ${altura}`);
   svg.setAttribute('width', largura);
@@ -48,6 +58,7 @@ export function casco({ largura, altura, bolinha, cor, vagas }, desenhar) {
     y: altura / 2 - vaga.x * (altura * 0.43),
   })));
   afastar(pontos, bolinha + 2, altura);
+  if (tiro) { const p = pontos.find((o) => o.vaga === tiro); svg.append(...mancha(tiro, p.x, p.y, largura, altura)); }
   const caixa = el('div', { class: 'casco' });
   // posições pelo objeto de estilo, que a política de segurança aceita
   caixa.style.width = `${largura}px`;

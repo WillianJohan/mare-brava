@@ -1,4 +1,5 @@
 import { ferirInimigo, ferirJogador } from '../dano.js';
+import { aoTocarAlvo, guiar } from '../poderes.js';
 import { atrair } from '../coleta.js';
 import { cadaNavio, navioDe } from '../frota.js';
 import { VOLTA } from '../geometria.js';
@@ -59,7 +60,7 @@ function cair(mundo, p) {
   } else if (p.zona) {
     semear(mundo, { tipo: p.zona, x: p.x, z: p.z, raio: p.area, dano: p.dano, duracao: p.duracao, evoluido: p.evoluido });
     mundo.eventos.push({ tipo: 'explosao', x: p.x, z: p.z, raio: p.area, elemento: p.elemento });
-  } else explodir(mundo, p.x, p.z, p.area, p.dano, { empurrao: p.empurrao, elemento: p.elemento, duracao: p.duracao || undefined });
+  } else explodir(mundo, p.x, p.z, p.area, p.dano, { empurrao: p.empurrao, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco });
   return false;
 }
 
@@ -77,6 +78,7 @@ function voar(mundo, p, dt) {
   if (p.idade >= p.vida) return false;
   const x0 = p.x;
   const z0 = p.z;
+  if (p.dono === 'jogador') guiar(mundo, p, dt);
   p.x += p.vx * dt;
   p.z += p.vz * dt;
   if (p.vx || p.vz) p.rumo = Math.atan2(p.vz, p.vx);
@@ -100,10 +102,10 @@ function voar(mundo, p, dt) {
     (p.atingidos ??= []).push(i.id);
     // negativo puxa para o navio; positivo empurra no sentido do tiro
     const de = p.empurrao < 0 ? mundo.jogador : { x: i.x - p.vx, z: i.z - p.vz };
-    const efeito = { empurrao: p.empurrao, de, elemento: p.elemento, duracao: p.duracao || undefined };
+    const efeito = { empurrao: p.empurrao, de, elemento: p.elemento, duracao: p.duracao || undefined, eco: p.eco };
     ferirInimigo(mundo, i, p.dano, efeito);
-    if (p.area) explodir(mundo, p.x, p.z, p.area, p.dano, { elemento: p.elemento, poupar: p.atingidos });
-    if (p.perfura-- <= 0) return false;
+    if (p.area) explodir(mundo, p.x, p.z, p.area, p.dano, { elemento: p.elemento, poupar: p.atingidos, eco: p.eco });
+    if (!aoTocarAlvo(mundo, p, i)) return false;
   }
   return true;
 }

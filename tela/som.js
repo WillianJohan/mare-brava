@@ -196,7 +196,8 @@ export function criarSom() {
   };
 
   const EFEITOS = {
-    relampago: () => { chiado(7000, { para: 1200, dur: 0.12, volume: 0.4, filtro: 'highpass' }); trovao(1, 0.05); },
+    // o da nuvem de estimação cai toda hora: só um estalo
+    relampago: (e) => { if (e.manso) { chiado(5200, { para: 1500, dur: 0.08, volume: 0.1, filtro: 'highpass' }); return; } chiado(7000, { para: 1200, dur: 0.12, volume: 0.4, filtro: 'highpass' }); trovao(1, 0.05); },
     // o rugido cresce enquanto a onda se levanta
     'onda-gigante': () => {
       chiado(120, { para: 900, dur: 2.8, volume: 0.45, ataque: 1.9 });

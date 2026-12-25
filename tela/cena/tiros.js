@@ -130,13 +130,16 @@ export function criarTiros(palco) {
     const vel = Math.hypot(p.vx, p.vz);
     const inimigo = p.dono === 'inimigo';
     const k = p.evoluido ? 1.25 : 1;
+    // carta Bala gorda: 1 no tiro normal. Os compridos engrossam mais do que esticam
+    const g = Math.max(1, (p.raio || 0.35) / 0.35);
+    const longo = 1 + (g - 1) * 0.4;
     const nasce = Math.min(1, 0.45 + p.idade * 7);
     const rastro = (comprimento, grosso, tinta = RASTRO, recuo = 0.2) => {
       if (vel < 2 || p.arco) return;
       const c = Math.min(comprimento, 0.3 + p.idade * vel);
       rastros.por(x - Math.cos(rumo) * recuo, y, z - Math.sin(rumo) * recuo, c, grosso, grosso, -rumo, 0, 0, tinta);
     };
-    const reto = (l, s = k * nasce) => l.por(x, y, z, s, s, s, -rumo, inclina);
+    const reto = (l, s = k * nasce) => l.por(x, y, z, s * longo, s * g, s * g, -rumo, inclina);
 
     switch (p.tipo) {
       case 'bala-inimiga': {
@@ -152,9 +155,9 @@ export function criarTiros(palco) {
         chao.marca(MARCA.SOMBRA, x, z, s * 0.8, s * 0.8, 0, 0, MAGENTA, 0.38);
         break;
       }
-      case 'virote': reto(virotes); rastro(3.5, 0.5 * k, p.evoluido ? EVOLUIDO : RASTRO, 1); break;
-      case 'arpao': reto(arpoes); rastro(2.6, 0.3, RASTRO, 1.3); break;
-      case 'flecha': reto(flechas, 1.05 * k * nasce); rastro(1.6, 0.18, RASTRO, 0.6); break;
+      case 'virote': reto(virotes); rastro(3.5, 0.5 * k * g, p.evoluido ? EVOLUIDO : RASTRO, longo); break;
+      case 'arpao': reto(arpoes); rastro(2.6, 0.3 * g, RASTRO, 1.3 * longo); break;
+      case 'flecha': reto(flechas, 1.05 * k * nasce); rastro(1.6, 0.18 * g, RASTRO, 0.6 * longo); break;
       case 'estilhaco': reto(estilhacos, 0.8); break;
       case 'jarro': jarros.por(x, y, z, 1, 1, 1, -rumo, -t * 6 - p.id); break;
       case 'granada': granadas.por(x, y, z, k, k, k, t * 5, t * 7 + p.id); break;
@@ -187,8 +190,8 @@ export function criarTiros(palco) {
         }
         const chumbo = p.tipo === 'chumbo';
         const s = (chumbo ? 0.23 : 0.42) * k * nasce;
-        balas.por(x, y, z, s, s, s, -rumo);
-        rastro(chumbo ? 0.9 : 1.7, s * 1.5, p.evoluido ? EVOLUIDO : RASTRO, s);
+        balas.por(x, y, z, s * g, s * g, s * g, -rumo);
+        rastro(chumbo ? 0.9 : 1.7, s * g * 1.5, p.evoluido ? EVOLUIDO : RASTRO, s * g);
       }
     }
   }

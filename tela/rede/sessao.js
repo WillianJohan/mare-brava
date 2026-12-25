@@ -180,9 +180,8 @@ export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, t
         if (!j || !Number.isInteger(m.i) || m.i < 0 || !Number.isInteger(m.lote)) return;
         const l = loteDe(j);
         if (m.lote !== l.n) return;
-        const encaixe = typeof m.encaixe === 'string' ? m.encaixe : undefined;
         // recusada: ganha número novo, para as cartas reaparecerem lá
-        if (!comNavio(mundo, j, () => escolherOpcao(mundo, m.i, encaixe))) l.n++;
+        if (!comNavio(mundo, j, () => escolherOpcao(mundo, m.i))) l.n++;
         return;
       }
       case 'trocar':
@@ -289,9 +288,9 @@ export async function criarSala({ nome, navio, arma, modo = 'versus', ao = {}, t
       acumulado = Math.min(acumulado - POR_RETRATO, POR_RETRATO);
       mandarRetratos();
     },
-    escolher(indice, encaixe) {
+    escolher(indice) {
       const { mundo } = sessao;
-      return !!mundo && comNavio(mundo, mundo.jogador, () => escolherOpcao(mundo, indice, encaixe));
+      return !!mundo && comNavio(mundo, mundo.jogador, () => escolherOpcao(mundo, indice));
     },
     trocar() {
       const { mundo } = sessao;
@@ -443,10 +442,9 @@ export async function entrarSala({ codigo, nome, navio, arma, chave = '', ao = {
       }
       if (sessao.fase === 'jogando' && mundo.estado === 'fim') { sessao.fase = 'fim'; mudou(); }
     },
-    escolher(indice, encaixe) {
-      const o = sessao.mundo?.opcoes[indice];
-      if (!o || (o.tipo === 'modulo-novo' && encaixe !== undefined && !o.encaixes.includes(encaixe))) return false;
-      ligacao.enviar({ t: 'escolher', lote: convidado.escolheu(), i: indice, encaixe });
+    escolher(indice) {
+      if (!sessao.mundo?.opcoes[indice]) return false;
+      ligacao.enviar({ t: 'escolher', lote: convidado.escolheu(), i: indice });
       return true;
     },
     // as cartas novas chegam com o próximo retrato, junto do evento 'cartas' ou 'bau'

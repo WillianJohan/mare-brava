@@ -2,17 +2,27 @@
 // Cada uma recebe ({ mundo, encaixe, modulo, dados, n }, dt) e cuida da própria recarga.
 import { ferirInimigo } from '../dano.js';
 import { VOLTA, diferenca, limitar, noMundo } from '../geometria.js';
+import { ritmo, tem } from '../poderes.js';
 import { alvos, disparar, explodir, incendiar, maisPerto, semear } from './comum.js';
 
 const ESPERA_SEM_ALVO = 0.06;
 const INTERVALO_RAJADA = 0.09;
 const SALTO_DO_RAIO = 9;
+const ESPERA_DO_ECO = 0.2;
 
 // conta a recarga e chama `atirar`; se ela não achar o que fazer, tenta de novo logo
-function recarregar({ modulo, n }, dt, atirar) {
-  modulo.recarga -= dt;
+function recarregar({ mundo, modulo, n }, dt, atirar) {
+  const { estado } = modulo;
+  if (estado.ecos > 0 && (estado.ecoEm -= dt) <= 0) { estado.ecos--; estado.ecoEm = ESPERA_DO_ECO; atirar(); }
+  modulo.recarga -= dt * ritmo(mundo.jogador);
   if (modulo.recarga > 0) return;
-  modulo.recarga = atirar() ? n.recarga : ESPERA_SEM_ALVO;
+  if (!atirar()) { modulo.recarga = ESPERA_SEM_ALVO; return; }
+  modulo.recarga = n.recarga;
+  // carta Eco: de tantos em tantos disparos, um se repete
+  const eco = tem(mundo.jogador, 'eco');
+  if (!eco) return;
+  estado.tiros = (estado.tiros ?? 0) + 1;
+  if (estado.tiros % [5, 4, 3, 3][eco - 1] === 0) { estado.ecos = eco === 4 ? 2 : 1; estado.ecoEm = ESPERA_DO_ECO; }
 }
 
 const avisarTiro = ({ mundo, encaixe, modulo }, o, rumo) =>
@@ -72,15 +82,20 @@ function salva(ctx, o, mira, quantos) {
   const ponto = prever(o, mira.alvo, n.velocidade);
   let rumo = Math.atan2(ponto.z - o.z, ponto.x - o.x);
   if ((n.arco ?? VOLTA) < VOLTA - 0.01) rumo = mira.centro + limitar(diferenca(mira.centro, rumo), -n.arco / 2, n.arco / 2);
-  for (let k = 0; k < quantos; k++) {
+  // carta Bala a mais: a comum dá um tiro extra em disparo sim, disparo não; rara e épica também atiram para trás
+  const extra = tem(mundo.jogador, 'extra');
+  if (extra === 1 && (modulo.estado.par = !modulo.estado.par)) quantos++;
+  const atras = Math.max(0, extra - 2);
+  for (let k = 0; k < quantos + atras; k++) {
     const lugar = quantos > 1 ? k / (quantos - 1) - 0.5 : 0;
     let direcao = rumo;
     let lado = 0;
     if (n.leque) direcao += n.leque * lugar + mundo.sorte.entre(-0.04, 0.04);
     else lado = (k - (quantos - 1) / 2) * 0.9;
+    if (k >= quantos) { direcao = rumo + Math.PI + (k - quantos) * 0.2; lado = 0; }
     disparar(mundo, {
       tipo: dados.projetil, x: o.x - Math.sin(rumo) * lado, z: o.z + Math.cos(rumo) * lado, rumo: direcao,
-      vx: Math.cos(direcao) * n.velocidade, vz: Math.sin(direcao) * n.velocidade, dano: n.dano,
+      vx: Math.cos(direcao) * n.velocidade, vz: Math.sin(direcao) * n.velocidade, dano: n.dano, raio: 0.35 * mundo.jogador.atributos.tamanho,
       vida: (n.alcance * 1.15) / n.velocidade, perfura: n.perfura ?? 0, area: n.area ?? 0, empurrao: n.empurrao ?? 0,
       elemento: n.elemento, duracao: n.duracao ?? 0, evoluido: modulo.evoluido,
     });
@@ -97,7 +112,7 @@ function bala(ctx, dt) {
   const rajada = modulo.estado.rajada;
   if (rajada?.restam > 0 && (rajada.espera -= dt) <= 0) {
     rajada.restam--;
-    rajada.espera = INTERVALO_RAJADA;
+    rajada.espera = rajada.intervalo;
     const mira = mirar(ctx, o);
     if (mira) salva(ctx, o, mira, 1);
   }
@@ -106,7 +121,12 @@ function bala(ctx, dt) {
     if (!mira) return false;
     const emRajada = EM_RAJADA.has(dados.projetil);
     salva(ctx, o, mira, emRajada ? 1 : n.quantidade ?? 1);
-    if (emRajada) modulo.estado.rajada = { restam: (n.quantidade ?? 1) - 1, espera: INTERVALO_RAJADA };
+    if (emRajada) {
+      // a rajada inteira sai antes do disparo seguinte; a que o Eco repete soma na que está saindo
+      const quantas = (n.quantidade ?? 1) - 1 + (rajada?.restam ?? 0);
+      const intervalo = Math.min(INTERVALO_RAJADA, (n.recarga * 0.9) / ritmo(mundo.jogador) / (quantas + 1));
+      modulo.estado.rajada = { restam: quantas, espera: intervalo, intervalo };
+    }
     return true;
   });
 }
